@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- A malformed delivery report or message-state intent is now logged as a warning and ignored instead of aborting state handling, so it no longer disrupts message state [5ef6393]
+
+## [v1.79.4] - 2026-11-30
+
+### Fixed
 - A scheduled message is no longer sent twice when a replacement worker takes over an in-flight send — sends are now serialized and the message state is re-checked before dispatch, so the replacement worker skips a message that was already sent (issue #476) [f43a070]
 
 ## [v1.79.3] - 2026-11-26
@@ -1310,7 +1315,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.3...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.4...HEAD
+[v1.79.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.3...v1.79.4
 [v1.0.0]: https://github.com/capcom6/android-sms-gateway/releases/tag/v1.0.0
 [v1.1.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.0.0...v1.1.0
 [v1.1.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.1.0...v1.1.1
