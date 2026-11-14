@@ -26,7 +26,7 @@ import me.capcom.smsgateway.modules.messages.MessagesSettings
 import me.capcom.smsgateway.modules.messages.data.SendParams
 import me.capcom.smsgateway.modules.messages.data.SendRequest
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
-import me.capcom.smsgateway.services.PushService
+import me.capcom.smsgateway.services.PushInterop
 import java.util.Date
 
 const val PUSH_TOKEN_TYPE_FID = "fid"
@@ -53,7 +53,7 @@ class GatewayService(
     fun start(context: Context) {
         if (!settings.enabled) return
 
-        PushService.register(context)
+        PushInterop.register(context)
         PullMessagesWorker.start(context)
         WebhooksUpdateWorker.start(context)
         SettingsUpdateWorker.start(context)
