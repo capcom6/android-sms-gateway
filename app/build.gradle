@@ -27,6 +27,20 @@ android {
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    flavorDimensions "store"
+    productFlavors {
+        play {
+            dimension "store"
+        }
+        // F-Droid flavor: no Firebase Cloud Messaging (proprietary Google
+        // Play Services). Cloud commands arrive over the SSE transport, the
+        // path the app already uses when the channel is pinned to SSE_ONLY.
+        fdroid {
+            dimension "store"
+        }
+    }
+
     buildFeatures {
         viewBinding true
     }
