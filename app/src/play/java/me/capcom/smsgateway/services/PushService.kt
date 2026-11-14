@@ -99,7 +99,22 @@ class PushService : FirebaseMessagingService(), KoinComponent {
                 module = PushService::class.java.simpleName,
                 message = "FCM registration started"
             )
-            FirebaseMessaging.getInstance().register()
+            val registerTask = try {
+                FirebaseMessaging.getInstance().register()
+            } catch (e: IllegalStateException) {
+                // play build without google-services.json: no default
+                // FirebaseApp, so FCM is unavailable. Register with a null
+                // token — the cloud server then uses the SSE transport.
+                logger.insert(
+                    priority = LogEntry.Priority.ERROR,
+                    module = PushService::class.java.simpleName,
+                    message = "Firebase is not initialized, falling back to the SSE transport",
+                    mapOf("error" to e.toString())
+                )
+                RegistrationWorker.start(context, null)
+                return
+            }
+            registerTask
                 .addOnCompleteListener { task ->
                     if (!task.isSuccessful || task.isCanceled) {
                         logger.insert(
