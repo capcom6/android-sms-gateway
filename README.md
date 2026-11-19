@@ -71,7 +71,7 @@ SMS Gateway turns your Android smartphone into an SMS gateway. It's a lightweigh
 
 - 📝 **No personal information required:** Creating an account needs no email or personal details. In cloud mode the device is registered only after you sign up or sign in; in local mode you don't need an account at all!
 - 📨 **Send and Receive SMS via API:** Use [our API](https://docs.sms-gate.app/integration/api/) to send messages directly from your applications or services.
-- 🤖 **Support for Android 5.0 (API 21) and above:** [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
+- 🤖 **Support for Android 6.0 (API 23) and above:** [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
 - 👤 **Explicit device registration:** The device never registers itself in the background — in cloud mode you always sign up or sign in first.
 - 🗑️ **Unregister device:** Remove the cloud registration from the device at any time, and sign up or sign in again whenever you need the cloud server.
 
@@ -145,7 +145,7 @@ The project provides two pre-built variants:
 
 ### Prerequisites
 
-You need an Android device with Android 5.0 (Lollipop) or above for using the application.
+You need an Android device with Android 6.0 (Marshmallow) or above for using the application.
 
 #### Permissions
 
@@ -172,7 +172,7 @@ To use the application, you need to grant the following permissions:
 
 Prerequisites:
 
-- JDK 17 (required by Android Gradle Plugin 8.1.2) and the Android SDK — the project compiles against SDK 33. The Gradle wrapper (Gradle 8.0) is included in the repository.
+- JDK 17 (required by Android Gradle Plugin 8.1.2) and the Android SDK — the project compiles against SDK 34. The Gradle wrapper (Gradle 8.0) is included in the repository.
 - The SDK location is read from `local.properties` (created automatically by Android Studio) or the `ANDROID_HOME` environment variable.
 - `app/google-services.json` — Firebase configuration required by the Google Services plugin. The file is gitignored, so provide your own copy (CI generates it from a repository secret).
 
@@ -408,9 +408,9 @@ If you have a suggestion that would make this better, please fork the repo and c
 Don't forget to give the project a star! Thanks again!
 
 1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
+2. Create your Feature Branch (`git checkout -b package/short-description`)
+3. Commit your Changes (`git commit -m '[package] short description'`)
+4. Push to the Branch (`git push origin package/short-description`)
 5. Open a Pull Request
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

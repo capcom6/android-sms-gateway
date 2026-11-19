@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Android 6.0 (API 23) or newer is required; Android 5.x is no longer supported. [ca755859]
+- Cloud push registration now uses Firebase installation IDs (FID); Firebase Messaging registration updates send `pushTokenType="fid"`. [ca755859]
+
+## [v1.79.7] - 2026-12-10
+
+### Changed
+
+- Failed send error details are now prefixed with `send:` instead of `sendSMS:`. [7c8f3abd]
+
 ## [v1.79.6] - 2026-12-08
 
 ### Added
@@ -1322,7 +1333,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...HEAD
+[v1.79.7]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...v1.79.7
 [v1.79.6]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.5...v1.79.6
 [v1.79.5]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.4...v1.79.5
 [v1.79.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.3...v1.79.4
