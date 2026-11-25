@@ -33,6 +33,7 @@ class WebHooksServiceValidationTest {
         webhooksSettings = mockk(relaxed = true),
         notificationsService = mockk(relaxed = true),
         logsService = mockk(relaxed = true),
+        queueDispatcher = mockk(relaxed = true),
     )
 
     @Before
