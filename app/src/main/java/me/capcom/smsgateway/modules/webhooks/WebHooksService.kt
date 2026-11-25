@@ -3,6 +3,7 @@ package me.capcom.smsgateway.modules.webhooks
 import android.content.Context
 import android.webkit.URLUtil
 import com.aventrix.jnanoid.jnanoid.NanoIdUtils
+import kotlinx.coroutines.runBlocking
 import me.capcom.smsgateway.R
 import me.capcom.smsgateway.domain.EntitySource
 import me.capcom.smsgateway.helpers.BuildHelper
@@ -17,7 +18,6 @@ import me.capcom.smsgateway.modules.webhooks.domain.WebHookDTO
 import me.capcom.smsgateway.modules.webhooks.domain.WebHookEvent
 import me.capcom.smsgateway.modules.webhooks.domain.WebHookEventDTO
 import me.capcom.smsgateway.modules.webhooks.workers.ReviewWebhooksWorker
-import me.capcom.smsgateway.modules.webhooks.workers.SendWebhookWorker
 import me.capcom.smsgateway.modules.webhooks.workers.WebhookQueueProcessorWorker
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -30,16 +30,21 @@ class WebHooksService(
     private val webhooksSettings: WebhooksSettings,
     private val notificationsService: NotificationsService,
     private val logsService: LogsService,
+    private val queueDispatcher: WebhookQueueDispatcher,
 ) : KoinComponent {
     private val eventsReceiver by lazy { EventsReceiver() }
 
     fun start(context: Context) {
         eventsReceiver.start()
+        runBlocking { queueDispatcher.onStarted() }
         ReviewWebhooksWorker.start(context)
         WebhookQueueProcessorWorker.start(context, webhooksSettings.internetRequired)
     }
 
     fun stop(context: Context) {
+        // Flip the coordinator flag first so an enqueue that already saved
+        // its event cannot schedule a processor after work is cancelled.
+        runBlocking { queueDispatcher.onStopped() }
         WebhookQueueProcessorWorker.stop(context)
         ReviewWebhooksWorker.stop(context)
         eventsReceiver.stop()
@@ -150,6 +155,7 @@ class WebHooksService(
                 return@forEach
             }
 
+            val internetRequired = webhooksSettings.internetRequired
             try {
                 // Create the webhook event DTO
                 val webhookEventDTO = WebHookEventDTO(
@@ -160,11 +166,11 @@ class WebHooksService(
                     payload = payload,
                 )
 
-                SendWebhookWorker.start(
+                queueDispatcher.enqueue(
                     context = context,
                     url = webhook.url,
                     data = webhookEventDTO,
-                    internetRequired = webhooksSettings.internetRequired
+                    internetRequired = internetRequired,
                 )
 
                 queuedCount++
@@ -176,7 +182,7 @@ class WebHooksService(
                     mapOf(
                         "webhookId" to webhook.id,
                         "event" to event.name,
-                        "internetRequired" to webhooksSettings.internetRequired
+                        "internetRequired" to internetRequired
                     )
                 )
             } catch (e: Exception) {
