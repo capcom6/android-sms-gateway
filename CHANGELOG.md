@@ -7,9 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Cloud server address, login, password, and device ID now remain displayed on the Home screen when returning to it — previously they were populated only by a live registration event and disappeared after navigating away [4b8ad961]
+
+## [v1.81.1] - 2026-12-30
+
+### Fixed
+
+- Messages promoted by the system without a status-report PDU (replayed `RESULT_OK`) are now marked delivered instead of leaving recipient state unchanged [91fa8a49]
+
+## [v1.81.0] - 2026-12-29
+
 ### Changed
 
-- Incoming MMS messages now carry one unified global ID (`mms:<key>` for downloaded messages, `mms-header:<key>` for notifications) that is used unchanged as the webhook `messageId`, the cloud inbox upload id, the `GET /inbox` entry id, and the attachment-download key. The key is derived from the carrier `Message-ID` header, then the `transaction-id`, then a content digest; when both events carry the same carrier `Message-ID`, the hex keys match so `mms:received` and `mms:downloaded` can be paired. Deduplicate on the top-level `deviceId` plus `messageId`, not on `messageId` alone — the content-digest fallback is a hash, not a globally assigned identity, and two distinct MMS with identical sender, recipients, timestamp, subject, body, and attachment metadata can collide [ecd0ffec]
+- Incoming MMS messages now carry one unified global ID (`mms:<key>` for downloaded messages, `mms-header:<key>` for notifications) that is used unchanged as the webhook `messageId`, the cloud inbox upload id, the `GET /inbox` entry id, and the attachment-download key. The key is derived from the carrier `Message-ID` header, then the `transaction-id`, then a content digest; when both events carry the same carrier `Message-ID`, the hex keys match so `mms:received` and `mms:downloaded` can be paired. Deduplicate on the top-level `deviceId` plus `messageId`, not on `messageId` alone — the content-digest fallback is a hash, not a globally assigned identity, and two distinct MMS with identical sender, recipients, timestamp, subject, body, and attachment metadata can collide [d5c5a11b]
 
 ## [v1.80.4] - 2026-12-23
 
@@ -28,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Cloud SSE connections no longer hang when the stream dies silently — the OkHttp read timeout is now 60 seconds (four missed 15-second keepalives) instead of 1 hour, so a dropped VPN/proxy connection without FIN/RST fails the stream and triggers a reconnect [c93fad03]
+
+## [v1.80.1] - 2026-12-16
+
+### Maintenance
+
+- Upgrade Ktor to 2.3.13 for coroutines 1.9 compatibility [d157f331]
 
 ## [v1.80.0] - 2026-12-15
 
@@ -85,6 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Incoming MMS notifications whose WAP-push headers are unrecognized or undecodable are no longer dropped — the notification is parsed with the AOSP PDU parser, unknown header fields are skipped and logged as warnings, and the `mms:received` webhook fires for these messages [772f8b5]
 
+## [v1.78.3] - 2026-11-10
+
+### Maintenance
+
+- Sync the bundled Swagger specification with the server and document webhook payload schemas [faa2acc7]
+
 ## [v1.78.2] - 2026-11-03
 
 ### Fixed
@@ -101,6 +125,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Cloud commands are no longer delivered twice — when the push token is refreshed, the transport that is not in use is now stopped, so a command from the cloud server is no longer received by both the SSE stream and the push channel [e75ee58]
 - Push commands that arrive while the device is unregistered are now ignored instead of being processed [e75ee58]
+
+## [v1.78.1] - 2026-10-29
+
+### Maintenance
+
+- Fix the default local-server port in the bundled Swagger specification [81b34154]
 
 ## [v1.77.5] - 2026-10-21
 
@@ -239,13 +269,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Work hours support for outgoing messages [4bb53ab]
 
+## [v1.68.1] - 2026-07-30
+
+### Changed
+
+- Delay MMS parsing until download completes [90d16d96]
+
 ## [v1.68.0] - 2026-07-14
 
 ### Added
 - Incoming MMS attachments support [0cdc5d8]
-
-### Changed
-- Delay MMS parsing until download completes [90d16d9]
 
 ## [v1.67.0] - 2026-07-08
 
@@ -253,11 +286,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sms:cancelled` webhook event [cd6c30a]
 - Ability to cancel pending messages [3820815]
 - Per 30 minutes sending limit option [11580ad]
+
+## [v1.66.2] - 2026-06-30
+
+### Added
 - SMS Receiver settings section with Content Provider Monitoring toggle to disable fallback content observer [d682d6f]
 
 ### Fixed
 - Duplicate SMS detection when a message arrives via both broadcast receiver and content observer — use `DATE_SENT` instead of `DATE` in both paths so timestamps match consistently [89bf4f5]
 - Export (`POST /messages/inbox/export`) no longer produces duplicates of messages already received via broadcast [64ce33b]
+
+### Maintenance
+- Migrate annotation processing from KAPT to KSP [828d25d0]
+- Upgrade `softprops/action-gh-release` to v3 [62fe4a82]
+- Add and update `CHANGELOG.md` [24304ffd] [abe8f764]
 
 ## [v1.66.1] - 2026-06-24
 
@@ -817,6 +859,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Fix Discord message [587c972]
 
+## [v1.27.0] - 2024-12-10
+
+### Added
+- SIM rotation feature [3ad4f7af]
+
+### Maintenance
+- Check finished features in the roadmap [b589f5b8]
+- Add Discord release announcements workflow [445c15c1]
 
 ## [v1.27.1] - 2024-12-13
 
@@ -1357,10 +1407,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.4...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.81.1...HEAD
+[v1.81.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.81.0...v1.81.1
+[v1.81.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.4...v1.81.0
 [v1.80.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.3...v1.80.4
 [v1.80.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.2...v1.80.3
 [v1.80.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.1...v1.80.2
+[v1.80.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.0...v1.80.1
 [v1.80.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...v1.80.0
 [v1.79.7]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...v1.79.7
 [v1.79.6]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.5...v1.79.6
@@ -1414,7 +1467,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v1.24.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.23.1...v1.24.0
 [v1.25.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.24.0...v1.25.0
 [v1.26.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.25.0...v1.26.0
-[v1.27.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.26.0...v1.27.1
+[v1.27.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.26.0...v1.27.0
+[v1.27.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.27.0...v1.27.1
 [v1.27.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.27.1...v1.27.2
 [v1.28.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.27.2...v1.28.0
 [v1.29.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.28.0...v1.29.0
@@ -1489,8 +1543,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v1.65.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.65.2...v1.65.3
 [v1.66.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.65.3...v1.66.0
 [v1.66.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.66.0...v1.66.1
+[v1.66.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.66.1...v1.66.2
 [v1.67.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.66.2...v1.67.0
 [v1.68.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.67.0...v1.68.0
+[v1.68.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.68.0...v1.68.1
 [v1.69.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.68.1...v1.69.0
 [v1.70.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.69.0...v1.70.0
 [v1.70.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.0...v1.70.1
@@ -1514,7 +1570,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v1.77.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.77.3...v1.77.4
 [v1.77.5]: https://github.com/capcom6/android-sms-gateway/compare/v1.77.4...v1.77.5
 [v1.78.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.77.5...v1.78.0
+[v1.78.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.0...v1.78.1
 [v1.78.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.1...v1.78.2
+[v1.78.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.2...v1.78.3
 [v1.78.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.3...v1.78.4
 [v1.79.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.4...v1.79.0
 [v1.79.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.0...v1.79.1

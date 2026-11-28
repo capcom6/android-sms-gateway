@@ -13,6 +13,29 @@ class GatewaySettings(
         SSE_ONLY,
     }
 
+    data class RegistrationInfo(
+        val id: String,
+        val token: String,
+        val login: String,
+        val password: String?,
+        val serverURL: String?
+    ) {
+        companion object {
+            fun from(
+                serverURL: String,
+                response: GatewayApi.DeviceRegisterResponse
+            ): RegistrationInfo {
+                return RegistrationInfo(
+                    response.id,
+                    response.token,
+                    response.login,
+                    response.password,
+                    serverURL,
+                )
+            }
+        }
+    }
+
     var enabled: Boolean
         get() = storage.get<Boolean>(ENABLED) ?: false
         set(value) = storage.set(ENABLED, value)
@@ -20,7 +43,7 @@ class GatewaySettings(
     val deviceId: String?
         get() = registrationInfo?.id
 
-    var registrationInfo: GatewayApi.DeviceRegisterResponse?
+    var registrationInfo: RegistrationInfo?
         get() = storage.get(REGISTRATION_INFO)
         set(value) = storage.set(REGISTRATION_INFO, value)
 
