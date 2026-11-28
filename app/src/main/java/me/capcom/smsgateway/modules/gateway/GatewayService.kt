@@ -161,7 +161,8 @@ class GatewayService(
 
             this.settings.fcmToken = pushToken
             this.settings.pushTokenType = pushTokenType
-            this.settings.registrationInfo = response
+            this.settings.registrationInfo =
+                GatewaySettings.RegistrationInfo.from(api.hostname, response)
 
             events.emit(
                 DeviceRegisteredEvent.Success(
