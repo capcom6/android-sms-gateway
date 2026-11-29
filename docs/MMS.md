@@ -208,7 +208,7 @@ the gateway.
 {
   "event": "mms:downloaded",
   "payload": {
-    "messageId": "mms_9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "messageId": "mms_9f86d081884c7d659a2feaa0c55ad015",
     "sender": "+15550009999",
     "recipient": "+15551234567",
     "simNumber": 1,
@@ -235,11 +235,13 @@ The `mms:downloaded` `messageId` has two formats, selected by
 `PATCH /settings {"receiver":{"mms_global_message_id":true}}`, scope
 `settings:write`):
 
-- **Enabled (default on new installations).** `mms_` followed by the SHA-256
-  hex digest of the sender, receive timestamp, subject, body, and sorted
-  attachment metadata (content type, name, size). Provider-local values
-  (`_id`, `partId`) and inline attachment bytes are excluded, so the ID does
-  not depend on the handset and stays stable across retries and inbox exports.
+- **Enabled (default on new installations).** `mms_` followed by the first
+  128 bits (32 hex digits) of the SHA-256 digest of the sender, receive
+  timestamp, subject, body, sorted TO recipients, and sorted attachment
+  metadata (content type, name, size). The resulting 36 characters fit the
+  cloud inbox `ExtID` column. Provider-local values (`_id`, `partId`) and
+  inline attachment bytes are excluded, so the ID does not depend on the
+  handset and stays stable across retries and inbox exports.
 - **Disabled (default when upgrading an existing installation).** The
   device-local `content://mms` row `_id`. That counter restarts after a
   handset replacement and can overlap with other devices on the same account.

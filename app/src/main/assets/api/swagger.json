@@ -132,7 +132,7 @@
                 "type": "string"
               },
               "messageId": {
-                "description": "With 'Global MMS message ID' enabled (default on new installations): `mms_` followed by the SHA-256 hex digest of sender, receive timestamp, subject, body and sorted attachment metadata. Otherwise the device-local `content://mms` row `_id`. Combine with the top-level `deviceId` when deduplicating.",
+                "description": "With 'Global MMS message ID' enabled (default on new installations): `mms_` followed by the first 128 bits (32 hex digits) of the SHA-256 digest of sender, receive timestamp, subject, body, sorted TO recipients and sorted attachment metadata. The result is 36 characters. Otherwise the device-local `content://mms` row `_id`. Combine with the top-level `deviceId` when deduplicating.",
                 "type": "string"
               },
               "receivedAt": {

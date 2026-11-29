@@ -10,17 +10,24 @@ object MmsMessageId {
             .sorted()
             .joinToString("")
 
+        val recipients = message.recipients
+            .asSequence()
+            .map { encode(it) }
+            .sorted()
+            .joinToString("")
+
         val canonical = encode(
             message.sender,
             message.date.time.toString(),
             message.subject,
             message.body,
+            recipients,
             parts,
         )
 
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(canonical.toByteArray(Charsets.UTF_8))
-        return PREFIX + digest.joinToString("") { "%02x".format(it) }
+        return PREFIX + digest.copyOf(ID_BYTES).joinToString("") { "%02x".format(it) }
     }
 
     private fun encode(vararg values: String?): String = values.joinToString("") { value ->
@@ -28,5 +35,6 @@ object MmsMessageId {
         "${text.length}:$text"
     }
 
-    private const val PREFIX = "mms_"
+    const val PREFIX = "mms_"
+    private const val ID_BYTES = 16
 }

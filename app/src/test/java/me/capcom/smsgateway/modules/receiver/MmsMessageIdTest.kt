@@ -60,11 +60,30 @@ internal class MmsMessageIdTest {
     }
 
     @Test
+    fun recipientChangesId() {
+        val original = message()
+
+        assertNotEquals(
+            MmsMessageId.from(original),
+            MmsMessageId.from(original.copy(recipients = listOf("+15551234568"))),
+        )
+    }
+
+    @Test
+    fun recipientOrderDoesNotChangeId() {
+        val first = message().copy(recipients = listOf("+15551234567", "+15551234568"))
+        val second = message().copy(recipients = listOf("+15551234568", "+15551234567"))
+
+        assertEquals(MmsMessageId.from(first), MmsMessageId.from(second))
+    }
+
+    @Test
     fun idHasAStablePrefixAndHexShape() {
         val id = MmsMessageId.from(message())
 
         assertTrue(id.startsWith("mms_"))
-        assertTrue(Regex("^mms_[0-9a-f]{64}$").matches(id))
+        assertEquals(36, id.length)
+        assertTrue(Regex("^mms_[0-9a-f]{32}$").matches(id))
     }
 
     private fun message() = MmsContentReader.MmsMessage(
@@ -75,6 +94,7 @@ internal class MmsMessageIdTest {
         date = Date(1_700_000_000_000L),
         attachments = listOf(part(3L, "image/jpeg", "photo.jpg", 38421L)),
         subscriptionId = 1,
+        recipients = listOf("+15551234567"),
     )
 
     private fun part(
