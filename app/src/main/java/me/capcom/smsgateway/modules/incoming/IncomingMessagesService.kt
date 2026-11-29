@@ -10,6 +10,7 @@ import me.capcom.smsgateway.modules.incoming.workers.IncomingLogTruncateWorker
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.mms.MmsAttachmentStorage
+import me.capcom.smsgateway.modules.receiver.MmsMessageId
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 
 class IncomingMessagesService(
@@ -145,11 +146,15 @@ class IncomingMessagesService(
     fun findAttachment(id: String, partId: Long): MmsAttachmentStorage.StoredAttachment? {
         attachmentStorage.find(id, partId)?.let { return it }
         if (id.contains(':')) return null
-        return attachmentStorage.find(mmsInboxId(id), partId)
+        return attachmentStorage.find(localMmsId(id), partId)
     }
 
     fun isMessageProcessed(message: InboxMessage): Boolean {
         return getById(buildId(message)) != null
+    }
+
+    fun isMmsProcessed(messageId: String): Boolean {
+        return getById(localMmsId(messageId)) != null
     }
 
     fun start(context: Context) {
@@ -170,16 +175,13 @@ class IncomingMessagesService(
     private fun buildId(message: InboxMessage): String {
         val prefix = when (message) {
             is InboxMessage.Data -> "data:"
-            is InboxMessage.MMS -> return mmsInboxId(message.messageId)
+            is InboxMessage.MMS -> return localMmsId(message.messageId)
             is InboxMessage.MmsHeaders -> "mms-header:"
             is InboxMessage.Text -> "text:"
         }
 
         return prefix + message.hashCode().toString()
     }
-
-    private fun mmsInboxId(providerMmsId: String): String =
-        "mms:" + providerMmsId.hashCode()
 
     private fun InboxMessage.toPreview(): String {
         return when (this) {
@@ -195,3 +197,7 @@ class IncomingMessagesService(
         }
     }
 }
+
+internal fun localMmsId(messageId: String): String =
+    if (messageId.startsWith(MmsMessageId.PREFIX)) "mms:$messageId"
+    else "mms:" + messageId.hashCode()
