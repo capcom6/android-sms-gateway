@@ -7,7 +7,15 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.telephony.CellSignalStrength
+import android.telephony.CellSignalStrengthCdma
+import android.telephony.CellSignalStrengthGsm
+import android.telephony.CellSignalStrengthLte
+import android.telephony.CellSignalStrengthNr
+import android.telephony.CellSignalStrengthTdscdma
+import android.telephony.CellSignalStrengthWcdma
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -131,6 +139,9 @@ class ConnectionService(
 
     val cellularNetworkType: CellularNetworkType
         get() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                radioNetworkType()?.let { return it }
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return CellularNetworkType.Unknown
 
             val transport = transportType
@@ -178,9 +189,60 @@ class ConnectionService(
             return CellularNetworkType.Unknown
         }
 
+    /**
+     * The network the radio is on, whatever carries the internet connection,
+     * so a device on Wi-Fi still reports the network its texts go over.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun radioNetworkType(): CellularNetworkType? {
+        if (ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_PHONE_STATE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val signalStrength = tm.signalStrength ?: return null
+        return radioNetworkTypeFromCells(
+            signalStrength.cellSignalStrengths,
+            tm.dataNetworkType
+        )
+    }
+
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             connectivityManager.registerDefaultNetworkCallback(networkCallback)
         }
     }
 }
+
+/**
+ * Network type for [cells] by generation priority (NR > LTE > UMTS/TDSCDMA >
+ * GSM > CDMA), independent of list order: an NSA device lists the LTE anchor
+ * alongside NR, and the NR reading is the one that describes the connection.
+ * [dataNetworkType] only disambiguates CDMA (EVDO is 3G, 1xRTT is 2G).
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+internal fun radioNetworkTypeFromCells(
+    cells: List<CellSignalStrength>,
+    dataNetworkType: Int,
+): CellularNetworkType = when {
+    cells.isEmpty() -> CellularNetworkType.None
+    cells.any { it is CellSignalStrengthNr } -> CellularNetworkType.Mobile5G
+    cells.any { it is CellSignalStrengthLte } -> CellularNetworkType.Mobile4G
+    cells.any { it is CellSignalStrengthWcdma || it is CellSignalStrengthTdscdma } ->
+        CellularNetworkType.Mobile3G
+    cells.any { it is CellSignalStrengthGsm } -> CellularNetworkType.Mobile2G
+    cells.any { it is CellSignalStrengthCdma } -> cellularNetworkTypeForCdma(dataNetworkType)
+    else -> CellularNetworkType.Unknown
+}
+
+internal fun cellularNetworkTypeForCdma(dataNetworkType: Int): CellularNetworkType =
+    when (dataNetworkType) {
+        TelephonyManager.NETWORK_TYPE_EVDO_0,
+        TelephonyManager.NETWORK_TYPE_EVDO_A,
+        TelephonyManager.NETWORK_TYPE_EVDO_B,
+        TelephonyManager.NETWORK_TYPE_EHRPD -> CellularNetworkType.Mobile3G
+        else -> CellularNetworkType.Mobile2G
+    }
