@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `GET /health` reports cellular signal strength as `signal:level` (0–4) and `signal:dbm` (issue #452)
+
 ### Fixed
+- `connection:cellular` in `GET /health` reports the radio's network type while the device is on Wi-Fi instead of `None` (issue #452)
 - A scheduled message is no longer sent twice when a replacement worker takes over an in-flight send — sends are now serialized and the message state is re-checked before dispatch, so the replacement worker skips a message that was already sent (issue #476) [f43a070]
 
 ## [v1.79.3] - 2026-11-26
