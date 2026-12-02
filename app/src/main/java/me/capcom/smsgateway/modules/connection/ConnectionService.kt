@@ -7,7 +7,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.telephony.CellSignalStrengthCdma
+import android.telephony.CellSignalStrengthGsm
+import android.telephony.CellSignalStrengthLte
+import android.telephony.CellSignalStrengthNr
+import android.telephony.CellSignalStrengthTdscdma
+import android.telephony.CellSignalStrengthWcdma
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -131,6 +138,9 @@ class ConnectionService(
 
     val cellularNetworkType: CellularNetworkType
         get() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                radioNetworkType()?.let { return it }
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return CellularNetworkType.Unknown
 
             val transport = transportType
@@ -177,6 +187,31 @@ class ConnectionService(
 
             return CellularNetworkType.Unknown
         }
+
+    /**
+     * The network the radio is on, whatever carries the internet connection,
+     * so a device on Wi-Fi still reports the network its texts go over.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun radioNetworkType(): CellularNetworkType? {
+        if (ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_PHONE_STATE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val signalStrength = tm.signalStrength ?: return null
+        return when (signalStrength.cellSignalStrengths.firstOrNull()) {
+            null -> CellularNetworkType.None
+            is CellSignalStrengthNr -> CellularNetworkType.Mobile5G
+            is CellSignalStrengthLte -> CellularNetworkType.Mobile4G
+            is CellSignalStrengthWcdma, is CellSignalStrengthTdscdma -> CellularNetworkType.Mobile3G
+            is CellSignalStrengthGsm, is CellSignalStrengthCdma -> CellularNetworkType.Mobile2G
+            else -> CellularNetworkType.Unknown
+        }
+    }
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
