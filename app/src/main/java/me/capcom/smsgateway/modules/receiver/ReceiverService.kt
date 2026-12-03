@@ -381,15 +381,11 @@ class ReceiverService : KoinComponent {
                     receiverSettings.mmsMaxInlineAttachmentBytes,
                 ) ?: continue
 
-                val numericId = mmsId.toString()
-                val globalId = MmsMessageId.from(message)
-                val messageId = mmsMessageIdForExport(
-                    numericId = numericId,
-                    globalId = globalId,
-                    globalEnabled = receiverSettings.mmsGlobalMessageId,
-                    numericSaved = incomingMessagesService.isMmsProcessed(numericId),
-                    globalSaved = incomingMessagesService.isMmsProcessed(globalId),
-                )
+                val messageId = if (receiverSettings.mmsGlobalMessageId) {
+                    MmsMessageId.from(message)
+                } else {
+                    mmsId.toString()
+                }
 
                 val inboxMessage = InboxMessage.MMS(
                     messageId = messageId,
@@ -462,16 +458,4 @@ class ReceiverService : KoinComponent {
         private const val BATCH_SIZE = 100
         private const val EXPORT_INLINE_BUDGET_BYTES = 16L * 1024 * 1024
     }
-}
-
-internal fun mmsMessageIdForExport(
-    numericId: String,
-    globalId: String,
-    globalEnabled: Boolean,
-    numericSaved: Boolean,
-    globalSaved: Boolean,
-): String = when {
-    numericSaved != globalSaved -> if (numericSaved) numericId else globalId
-    globalEnabled -> globalId
-    else -> numericId
 }
