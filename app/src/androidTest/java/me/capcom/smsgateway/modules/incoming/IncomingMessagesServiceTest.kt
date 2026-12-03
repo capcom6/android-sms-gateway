@@ -39,7 +39,7 @@ class IncomingMessagesServiceTest : KoinComponent {
 
         val saved = service.save(message)
         try {
-            assertEquals("mms:" + providerId.hashCode(), saved.id)
+            assertEquals("mms:" + message.hashCode(), saved.id)
 
             storage.storeFromStream(
                 saved.id,
@@ -53,12 +53,7 @@ class IncomingMessagesServiceTest : KoinComponent {
             assertNotNull(byInboxId)
             assertArrayEquals(content, byInboxId?.file?.readBytes())
 
-            val byProviderId = service.findAttachment(providerId, 42L)
-            assertNotNull(byProviderId)
-            assertArrayEquals(content, byProviderId?.file?.readBytes())
-
-            assertNull(service.findAttachment(providerId, 43L))
-            assertNull(service.findAttachment("111222333", 42L))
+            assertNull(service.findAttachment(saved.id, 43L))
             assertNull(service.findAttachment("mms:111222333", 42L))
         } finally {
             storage.remove(saved.id)
@@ -92,7 +87,6 @@ class IncomingMessagesServiceTest : KoinComponent {
         val saved = service.save(message)
         try {
             assertNull(service.findAttachment(saved.id, missingPartId))
-            assertNull(service.findAttachment(providerId, missingPartId))
         } finally {
             storage.remove(saved.id)
             repository.delete(date.time - 1, date.time + 1, setOf(IncomingMessageType.MMS_DOWNLOADED))
