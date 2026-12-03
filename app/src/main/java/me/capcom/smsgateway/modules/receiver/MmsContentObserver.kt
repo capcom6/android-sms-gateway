@@ -201,9 +201,9 @@ class MmsContentObserver : KoinComponent {
             logOmittedParts(msg)
 
             val messageId = if (receiverSettings.mmsGlobalMessageId) {
-                MmsMessageId.from(msg)
+                msg.globalId()
             } else {
-                mmsId.toString().hashCode().toString()
+                msg.localId()
             }
 
             receiverSvc.process(

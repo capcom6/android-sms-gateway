@@ -9,7 +9,7 @@ import java.util.Date
 internal class MmsMessageIdTest {
     @Test
     fun sameContentProducesSameId() {
-        assertEquals(MmsMessageId.from(message()), MmsMessageId.from(message()))
+        assertEquals(message().globalId(), message().globalId())
     }
 
     @Test
@@ -21,7 +21,7 @@ internal class MmsMessageIdTest {
             attachments = listOf(part(2L, "text/plain", "note.txt"), part(1L, "image/jpeg", "photo.jpg")),
         )
 
-        assertEquals(MmsMessageId.from(first), MmsMessageId.from(second))
+        assertEquals(first.globalId(), second.globalId())
     }
 
     @Test
@@ -34,20 +34,20 @@ internal class MmsMessageIdTest {
             },
         )
 
-        assertEquals(MmsMessageId.from(original), MmsMessageId.from(changed))
+        assertEquals(original.globalId(), changed.globalId())
     }
 
     @Test
     fun contentChangesChangeId() {
-        val original = MmsMessageId.from(message())
+        val original = message().globalId()
 
-        assertNotEquals(original, MmsMessageId.from(message().copy(sender = "+15550008888")))
-        assertNotEquals(original, MmsMessageId.from(message().copy(date = Date(2_000_000_000_000L))))
-        assertNotEquals(original, MmsMessageId.from(message().copy(subject = "Other")))
-        assertNotEquals(original, MmsMessageId.from(message().copy(body = "Other")))
+        assertNotEquals(original, message().copy(sender = "+15550008888").globalId())
+        assertNotEquals(original, message().copy(date = Date(2_000_000_000_000L)).globalId())
+        assertNotEquals(original, message().copy(subject = "Other").globalId())
+        assertNotEquals(original, message().copy(body = "Other").globalId())
         assertNotEquals(
             original,
-            MmsMessageId.from(message().copy(attachments = listOf(part(3L, "image/png", "photo.png")))),
+            message().copy(attachments = listOf(part(3L, "image/png", "photo.png"))).globalId(),
         )
     }
 
@@ -56,7 +56,7 @@ internal class MmsMessageIdTest {
         val first = message().copy(sender = "a\n3:bbb", subject = "x")
         val second = message().copy(sender = "a", subject = "3:bbb\nx")
 
-        assertNotEquals(MmsMessageId.from(first), MmsMessageId.from(second))
+        assertNotEquals(first.globalId(), second.globalId())
     }
 
     @Test
@@ -64,8 +64,8 @@ internal class MmsMessageIdTest {
         val original = message()
 
         assertNotEquals(
-            MmsMessageId.from(original),
-            MmsMessageId.from(original.copy(recipients = listOf("+15551234568"))),
+            original.globalId(),
+            original.copy(recipients = listOf("+15551234568")).globalId(),
         )
     }
 
@@ -74,16 +74,15 @@ internal class MmsMessageIdTest {
         val first = message().copy(recipients = listOf("+15551234567", "+15551234568"))
         val second = message().copy(recipients = listOf("+15551234568", "+15551234567"))
 
-        assertEquals(MmsMessageId.from(first), MmsMessageId.from(second))
+        assertEquals(first.globalId(), second.globalId())
     }
 
     @Test
-    fun idHasAStablePrefixAndHexShape() {
-        val id = MmsMessageId.from(message())
+    fun idHasHexShape() {
+        val id = message().globalId()
 
-        assertTrue(id.startsWith("mms_"))
         assertEquals(36, id.length)
-        assertTrue(Regex("^mms_[0-9a-f]{32}$").matches(id))
+        assertTrue(Regex("^[0-9a-f]{36}$").matches(id))
     }
 
     private fun message() = MmsContentReader.MmsMessage(

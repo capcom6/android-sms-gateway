@@ -382,9 +382,9 @@ class ReceiverService : KoinComponent {
                 ) ?: continue
 
                 val messageId = if (receiverSettings.mmsGlobalMessageId) {
-                    MmsMessageId.from(message)
+                    message.globalId()
                 } else {
-                    mmsId.toString()
+                    message.localId()
                 }
 
                 val inboxMessage = InboxMessage.MMS(
