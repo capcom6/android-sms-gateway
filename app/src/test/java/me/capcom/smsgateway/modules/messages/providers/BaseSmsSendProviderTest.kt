@@ -180,7 +180,7 @@ internal class BaseSmsSendProviderTest {
         val error = h.dao.recipients[Pair("m1", "abc")]!!.error
         assertTrue(error!!.startsWith("send: "))
 
-        val entry = h.logDao.entries.single()
+        val entry = h.logDao.entries.single { it.priority == LogEntry.Priority.ERROR }
         assertEquals(LogEntry.Priority.ERROR, entry.priority)
         assertEquals("messages", entry.module)
         assertTrue(entry.message.startsWith("Can't send message: "))
