@@ -357,7 +357,8 @@ class HomeFragment : Fragment() {
         )
         view.textRemoteAddress.text = getString(
             R.string.address_is,
-            cloudServerAddress(gatewaySettings.serverUrl) ?: getString(R.string.n_a)
+            info?.serverURL ?: cloudServerAddress(gatewaySettings.serverUrl)
+                ?: getString(R.string.n_a)
         )
         view.textRemoteUsername.text = info?.login?.let(::copyable)
             ?: getString(R.string.not_registered)
