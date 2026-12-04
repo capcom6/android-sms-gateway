@@ -30,15 +30,12 @@ class EventsReceiver : EventsReceiver() {
             }
 
             launch {
-                eventBus.collect<MessageStateChangedEvent> { event ->
+                eventBus.collect<MessageStateChangedEvent> messageState@ { event ->
                     Log.d("EventsReceiver", "Event: $event")
 
-                    val webhookEventType = when (event.state) {
-                        ProcessingState.Sent -> WebHookEvent.SmsSent
-                        ProcessingState.Delivered -> WebHookEvent.SmsDelivered
-                        ProcessingState.Failed -> WebHookEvent.SmsFailed
-                        ProcessingState.Cancelled -> WebHookEvent.SmsCancelled
-                        else -> return@collect
+                    val eventsToEmit = eventsForState(event.state)
+                    if (eventsToEmit.isEmpty()) {
+                        return@messageState
                     }
 
                     // Get sender's device number using SubscriptionsHelper
@@ -48,7 +45,7 @@ class EventsReceiver : EventsReceiver() {
                     }
 
                     event.phoneNumbers.forEach { destination ->
-                        val payload = when (webhookEventType) {
+                        val payload = when (eventsToEmit.first()) {
                             WebHookEvent.SmsSent -> SmsEventPayload.SmsSent(
                                 messageId = event.id,
                                 simNumber = event.simNumber,
@@ -86,12 +83,35 @@ class EventsReceiver : EventsReceiver() {
                             else -> return@forEach
                         }
 
-                        get<WebHooksService>().emit(
-                            get(), webhookEventType, payload
-                        )
+                        eventsToEmit.forEach { eventType ->
+                            get<WebHooksService>().emit(
+                                get(), eventType, payload
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+
+    companion object {
+        // Dual-emission strategy B: outgoing states emit the legacy sms:* name first
+        // and the new message:* name second. Exact event equality means each
+        // registration matches only its own family; no alias matching belongs here.
+        fun eventsForState(state: ProcessingState): List<WebHookEvent> = when (state) {
+            ProcessingState.Sent -> listOf(WebHookEvent.SmsSent, WebHookEvent.MessageSent)
+            ProcessingState.Delivered -> listOf(
+                WebHookEvent.SmsDelivered,
+                WebHookEvent.MessageDelivered,
+            )
+
+            ProcessingState.Failed -> listOf(WebHookEvent.SmsFailed, WebHookEvent.MessageFailed)
+            ProcessingState.Cancelled -> listOf(
+                WebHookEvent.SmsCancelled,
+                WebHookEvent.MessageCancelled,
+            )
+
+            else -> emptyList()
         }
     }
 }
