@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New `message:sent`, `message:delivered`, `message:failed`, and `message:cancelled` webhook events for outgoing messages — use these names for new webhook registrations [2a8ae372]
+
+## [v1.80.3] - 2026-12-22
+
 ### Fixed
 
-- Cloud inbox uploads no longer fail with a generic "Failed to prepare inbox upload" error when no encryption passphrase is set — the upload is skipped and a log warning points to Settings → Encryption → Passphrase [0b0d6063]
+- Cloud inbox uploads no longer fail with a generic "Failed to prepare inbox upload" error when no encryption passphrase is set — the upload is skipped and a log warning points to Settings → Encryption → Passphrase [7c56ca2e]
 
 ## [v1.80.2] - 2026-12-18
 
@@ -1345,7 +1351,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.2...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.3...HEAD
+[v1.80.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.2...v1.80.3
 [v1.80.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.1...v1.80.2
 [v1.80.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...v1.80.0
 [v1.79.7]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...v1.79.7
