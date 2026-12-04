@@ -18,7 +18,7 @@ class GatewaySettings(
         val token: String,
         val login: String,
         val password: String?,
-        val serverURL: String
+        val serverURL: String?
     ) {
         companion object {
             fun from(
