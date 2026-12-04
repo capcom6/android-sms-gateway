@@ -1685,7 +1685,11 @@
           "sms:batch:received",
           "sms:batch:data-received",
           "mms:batch:received",
-          "mms:batch:downloaded"
+          "mms:batch:downloaded",
+          "message:sent",
+          "message:delivered",
+          "message:failed",
+          "message:cancelled"
         ],
         "type": "string",
         "x-enum-comments": {
@@ -1702,7 +1706,11 @@
           "WebhookEventSmsFailed": "Triggered when an SMS processing fails.",
           "WebhookEventSmsReceived": "Triggered when an SMS is received.",
           "WebhookEventSmsSent": "Triggered when an SMS is sent.",
-          "WebhookEventSystemPing": "Triggered when the device pings the server."
+          "WebhookEventSystemPing": "Triggered when the device pings the server.",
+          "WebhookEventMessageSent": "Triggered when a message is sent. Shares the sms:sent payload.",
+          "WebhookEventMessageDelivered": "Triggered when a message is delivered. Shares the sms:delivered payload.",
+          "WebhookEventMessageFailed": "Triggered when message processing fails. Shares the sms:failed payload.",
+          "WebhookEventMessageCancelled": "Triggered when a message is cancelled. Shares the sms:cancelled payload."
         },
         "x-enum-descriptions": [
           "Triggered when an SMS is received.",
@@ -1718,7 +1726,11 @@
           "Triggered when a batch of SMS messages is received.",
           "Triggered when a batch of data SMS messages is received.",
           "Triggered when a batch of MMS messages is received.",
-          "Triggered when a batch of MMS messages is downloaded."
+          "Triggered when a batch of MMS messages is downloaded.",
+          "Triggered when a message is sent. Shares the sms:sent payload.",
+          "Triggered when a message is delivered. Shares the sms:delivered payload.",
+          "Triggered when message processing fails. Shares the sms:failed payload.",
+          "Triggered when a message is cancelled. Shares the sms:cancelled payload."
         ],
         "x-enum-varnames": [
           "WebhookEventSmsReceived",
@@ -1734,7 +1746,11 @@
           "WebhookEventSmsBatchReceived",
           "WebhookEventSmsBatchDataReceived",
           "WebhookEventMmsBatchReceived",
-          "WebhookEventMmsBatchDownloaded"
+          "WebhookEventMmsBatchDownloaded",
+          "WebhookEventMessageSent",
+          "WebhookEventMessageDelivered",
+          "WebhookEventMessageFailed",
+          "WebhookEventMessageCancelled"
         ]
       },
       "SmsReceivedPayload": {
