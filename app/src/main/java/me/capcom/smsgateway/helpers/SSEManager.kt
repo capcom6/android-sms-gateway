@@ -19,8 +19,11 @@ class SSEManager(
     private val url: String,
     private val tokenProvider: () -> String?,
 ) {
+    // The server sends an SSE keepalive every 15s by default. OkHttp's read timeout
+    // is per-read, so 60s (four missed keepalives) turns a silently dead stream
+    // (VPN/proxy drops without FIN/RST) into onFailure and lets the reconnect run.
     private val client = OkHttpClient.Builder()
-        .readTimeout(1, TimeUnit.HOURS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
     private val scope = CoroutineScope(Dispatchers.IO + Job())
 
