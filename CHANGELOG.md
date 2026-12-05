@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Cloud SSE connections no longer hang when the stream dies silently — the OkHttp read timeout is now 60 seconds (four missed 15-second keepalives) instead of 1 hour, so a dropped VPN/proxy connection without FIN/RST fails the stream and triggers a reconnect [5a1fe65b]
+
+## [v1.80.0] - 2026-12-15
+
 ### Changed
 
-- **Breaking:** Android 6.0 (API 23) or newer is required; Android 5.x is no longer supported. [ca755859]
-- Cloud push registration now uses Firebase installation IDs (FID); Firebase Messaging registration updates send `pushTokenType="fid"`. [ca755859]
+- **Breaking:** Android 6.0 (API 23) or newer is required; Android 5.x is no longer supported. [05463de1]
+- Cloud push registration now uses Firebase installation IDs (FID); Firebase Messaging registration updates send `pushTokenType="fid"`. [05463de1]
 
 ## [v1.79.7] - 2026-12-10
 
@@ -1333,7 +1339,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.1...HEAD
+[v1.80.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...v1.80.0
 [v1.79.7]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...v1.79.7
 [v1.79.6]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.5...v1.79.6
 [v1.79.5]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.4...v1.79.5
