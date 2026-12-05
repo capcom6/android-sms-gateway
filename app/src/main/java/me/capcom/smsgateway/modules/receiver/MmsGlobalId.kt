@@ -2,7 +2,7 @@ package me.capcom.smsgateway.modules.receiver
 
 import java.security.MessageDigest
 
-fun MmsContentReader.MmsMessage.localId(): String = id.toString().hashCode().toString()
+fun MmsContentReader.MmsMessage.localId(): String = id.toString()
 
 fun MmsContentReader.MmsMessage.globalId(): String {
     val parts = attachments

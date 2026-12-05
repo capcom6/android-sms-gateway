@@ -13,6 +13,11 @@ internal class MmsMessageIdTest {
     }
 
     @Test
+    fun legacyIdPreservesProviderRowId() {
+        assertEquals("42", message().localId())
+    }
+
+    @Test
     fun partOrderDoesNotChangeId() {
         val first = message().copy(
             attachments = listOf(part(1L, "image/jpeg", "photo.jpg"), part(2L, "text/plain", "note.txt")),
