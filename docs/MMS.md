@@ -208,7 +208,7 @@ the gateway.
 {
   "event": "mms:downloaded",
   "payload": {
-    "messageId": "mms_9f86d081884c7d659a2feaa0c55ad015",
+    "messageId": "9f86d081884c7d659a2feaa0c55ad015a1b2",
     "sender": "+15550009999",
     "recipient": "+15551234567",
     "simNumber": 1,
@@ -235,16 +235,20 @@ The `mms:downloaded` `messageId` has two formats, selected by
 `PATCH /settings {"receiver":{"mms_global_message_id":true}}`, scope
 `settings:write`):
 
-- **Enabled (default on new installations).** `mms_` followed by the first
-  128 bits (32 hex digits) of the SHA-256 digest of the sender, receive
+- **Enabled (default on new installations).** The first 18 bytes (144 bits,
+  36 lowercase hex digits) of the SHA-256 digest of the sender, receive
   timestamp, subject, body, sorted TO recipients, and sorted attachment
-  metadata (content type, name, size). The resulting 36 characters fit the
-  cloud inbox `ExtID` column. Provider-local values (`_id`, `partId`) and
-  inline attachment bytes are excluded, so the ID does not depend on the
-  handset and stays stable across retries and inbox exports.
+  metadata (content type, name, size), with no prefix. The resulting 36
+  characters fit the cloud inbox `ExtID` column. Provider-local values
+  (`_id`, `partId`) and inline attachment bytes are excluded, so the ID does
+  not depend on the handset and stays stable across retries and inbox exports.
 - **Disabled (default when upgrading an existing installation).** The
   device-local `content://mms` row `_id`. That counter restarts after a
   handset replacement and can overlap with other devices on the same account.
+
+Either way the same string is used throughout a downloaded MMS flow: the
+webhook `messageId`, the cloud upload id, the `id` returned by `GET /inbox`,
+and the key for attachment downloads.
 
 Existing installations keep the legacy format until the setting is enabled;
 new installations start with it enabled. Enabling it mid-stream changes the
@@ -269,9 +273,10 @@ curl -u "<user>:<pass>" \
   -o photo.jpg
 ```
 
-`<messageId>` accepts either the `messageId` from the `mms:downloaded`
-payload (the MMS provider id, the same value the cloud inbox upload uses)
-or the message's `id` from `GET /inbox` responses.
+`<messageId>` is the `messageId` from the `mms:downloaded` payload, which is
+also the `id` from `GET /inbox` responses and the id used by the cloud inbox
+upload. Messages saved before this format was unified remain addressable by
+their earlier `mms:<hash>` id.
 
 `Content-Type` reflects the attachment's MIME type; `Content-Disposition`
 carries the original filename when one was present.
@@ -307,7 +312,7 @@ Default response (attachments excluded):
 ```json
 [
   {
-    "id": "hex-derived-id",
+    "id": "9f86d081884c7d659a2feaa0c55ad015a1b2",
     "type": "MMS_DOWNLOADED",
     "sender": "+15550009999",
     "recipient": "+15551234567",
@@ -324,7 +329,7 @@ Pass `?includeAttachments=true` to include attachment metadata:
 ```json
 [
   {
-    "id": "hex-derived-id",
+    "id": "9f86d081884c7d659a2feaa0c55ad015a1b2",
     "type": "MMS_DOWNLOADED",
     "sender": "+15550009999",
     "recipient": "+15551234567",

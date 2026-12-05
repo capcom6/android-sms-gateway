@@ -23,7 +23,7 @@ class IncomingMessagesServiceTest : KoinComponent {
     private val storage: MmsAttachmentStorage by inject()
 
     @Test
-    fun attachmentIsFoundByProviderIdAndByInboxId() {
+    fun attachmentUsesThePublicMessageIdAsStorageKey() {
         val providerId = "987654321"
         val content = byteArrayOf(1, 2, 3, 4, 5)
         val date = Date(1_234_567_890_123L)
@@ -39,7 +39,7 @@ class IncomingMessagesServiceTest : KoinComponent {
 
         val saved = service.save(message)
         try {
-            assertEquals("mms:" + message.hashCode(), saved.id)
+            assertEquals(providerId, saved.id)
 
             storage.storeFromStream(
                 saved.id,
@@ -49,11 +49,12 @@ class IncomingMessagesServiceTest : KoinComponent {
                 ByteArrayInputStream(content),
             )
 
-            val byInboxId = service.findAttachment(saved.id, 42L)
-            assertNotNull(byInboxId)
-            assertArrayEquals(content, byInboxId?.file?.readBytes())
+            val attachment = service.findAttachment(providerId, 42L)
+            assertNotNull(attachment)
+            assertArrayEquals(content, attachment?.file?.readBytes())
 
-            assertNull(service.findAttachment(saved.id, 43L))
+            assertNull(service.findAttachment(providerId, 43L))
+            assertNull(service.findAttachment("111222333", 42L))
             assertNull(service.findAttachment("mms:111222333", 42L))
         } finally {
             storage.remove(saved.id)
@@ -86,7 +87,7 @@ class IncomingMessagesServiceTest : KoinComponent {
 
         val saved = service.save(message)
         try {
-            assertNull(service.findAttachment(saved.id, missingPartId))
+            assertNull(service.findAttachment(providerId, missingPartId))
         } finally {
             storage.remove(saved.id)
             repository.delete(date.time - 1, date.time + 1, setOf(IncomingMessageType.MMS_DOWNLOADED))
