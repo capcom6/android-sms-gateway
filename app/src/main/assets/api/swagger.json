@@ -131,6 +131,10 @@
                 "nullable": true,
                 "type": "string"
               },
+              "messageId": {
+                "description": "With 'Global MMS message ID' enabled (default on new installations): 36 lowercase hex digits (first 18 bytes / 144 bits of the SHA-256 digest of sender, receive timestamp, subject, body, sorted TO recipients and sorted attachment metadata), with no prefix. This is also the id in GET /inbox responses and the key for attachment downloads. Otherwise the device-local `content://mms` row `_id`. Combine with the top-level `deviceId` when deduplicating.",
+                "type": "string"
+              },
               "receivedAt": {
                 "description": "The timestamp when the MMS message was received.",
                 "format": "date-time",

@@ -143,13 +143,14 @@ class IncomingMessagesService(
     }
 
     fun findAttachment(id: String, partId: Long): MmsAttachmentStorage.StoredAttachment? {
-        attachmentStorage.find(id, partId)?.let { return it }
-        if (id.contains(':')) return null
-        return attachmentStorage.find(mmsInboxId(id), partId)
+        return attachmentStorage.find(id, partId)
     }
 
     fun isMessageProcessed(message: InboxMessage): Boolean {
-        return getById(buildId(message)) != null
+        if (getById(buildId(message)) != null) return true
+        // Remove the legacy lookup after 2027-12-05 (one year from 2026-12-05),
+        // once rows keyed by the old mms:<hash> format have aged out.
+        return message is InboxMessage.MMS && getById(legacyMmsInboxId(message.messageId)) != null
     }
 
     fun start(context: Context) {
@@ -170,16 +171,13 @@ class IncomingMessagesService(
     private fun buildId(message: InboxMessage): String {
         val prefix = when (message) {
             is InboxMessage.Data -> "data:"
-            is InboxMessage.MMS -> return mmsInboxId(message.messageId)
+            is InboxMessage.MMS -> return message.messageId
             is InboxMessage.MmsHeaders -> "mms-header:"
             is InboxMessage.Text -> "text:"
         }
 
         return prefix + message.hashCode().toString()
     }
-
-    private fun mmsInboxId(providerMmsId: String): String =
-        "mms:" + providerMmsId.hashCode()
 
     private fun InboxMessage.toPreview(): String {
         return when (this) {
@@ -195,3 +193,5 @@ class IncomingMessagesService(
         }
     }
 }
+
+internal fun legacyMmsInboxId(messageId: String): String = "mms:" + messageId.hashCode()
