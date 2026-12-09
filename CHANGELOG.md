@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The `google-services` Gradle plugin is applied only when `google-services.json` is present, so builds without the file (CI without the secret, local checkouts) skip Firebase setup entirely
+- Release and insecure builds fall back to an unsigned APK when `keystore.jks` is absent, so builds without the signing key (CI on forks, local builds) can produce binaries
+
 ### Fixed
 - A malformed delivery report or message-state intent is now logged as a warning and ignored instead of aborting state handling, so it no longer disrupts message state [5ef6393]
 
