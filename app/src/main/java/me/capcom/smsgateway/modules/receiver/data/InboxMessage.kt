@@ -56,7 +56,9 @@ sealed class InboxMessage(
         val attachments: List<Attachment>,
         address: String,
         date: Date,
-        subscriptionId: Int?
+        subscriptionId: Int?,
+        val recipients: List<String> = emptyList(),
+        val threadId: Long? = null,
     ) : InboxMessage(address, date, subscriptionId) {
         class Attachment(
             val partId: Long,

@@ -20,6 +20,8 @@ object MmsContentReader {
         val attachments: List<MmsAttachment>,
         val subscriptionId: Int?,
         val textOmitted: Boolean = false,
+        val recipients: List<String> = emptyList(),
+        val threadId: Long? = null,
     )
 
     data class MmsAttachment(
@@ -57,7 +59,7 @@ object MmsContentReader {
 
         // 1. Message-level fields
         val mmsUri = Uri.parse("content://mms/$mmsId")
-        val projection = mutableListOf("sub", "date")
+        val projection = mutableListOf("sub", "date", "thread_id")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             projection += "sub_id"
         }
@@ -71,13 +73,15 @@ object MmsContentReader {
         val subject: String?
         val date: Date
         val subscriptionId: Int?
+        val threadId: Long?
         mmsCursor.use { c ->
             if (!c.moveToFirst()) return null
             subject = recoverSubjectEncoding(c.getString(0))
             // MMS dates are in seconds, not milliseconds
             date = Date(c.getLong(1) * 1000)
+            threadId = if (c.isNull(2)) null else c.getLong(2).takeIf { it > 0 }
             subscriptionId = when {
-                projection.size > 2 -> c.getInt(2).takeIf { it >= 0 }
+                projection.size > 3 -> c.getInt(3).takeIf { it >= 0 }
                 else -> null
             }
         }
@@ -92,6 +96,10 @@ object MmsContentReader {
         )?.use { c ->
             if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
         } ?: "unknown"
+
+        // 2b. Other recipients (151 = TO, 130 = CC). For a group MMS these are the
+        // rest of the conversation; the device's own number is usually among them.
+        val recipients = readRecipients(resolver, addrUri, sender)
 
         // 3. Parts (body text + attachment metadata)
         val partUri = Uri.parse("content://mms/$mmsId/part")
@@ -172,8 +180,40 @@ object MmsContentReader {
             attachments = attachments,
             subscriptionId = subscriptionId,
             textOmitted = textOmitted,
+            recipients = recipients,
+            threadId = threadId,
         )
     }
+
+    /**
+     * Reads the TO and CC addresses of an MMS, in provider order, without the
+     * sender, blanks, duplicates or the framework's `insert-address-token`
+     * placeholder. Returns an empty list when the provider has no rows.
+     */
+    private fun readRecipients(resolver: ContentResolver, addrUri: Uri, sender: String): List<String> {
+        return try {
+            resolver.query(
+                addrUri,
+                arrayOf("address"),
+                "type = 151 OR type = 130",
+                null, null
+            )?.use { c ->
+                val result = LinkedHashSet<String>()
+                while (c.moveToNext()) {
+                    val address = c.getString(0)?.trim()
+                    if (address.isNullOrEmpty()) continue
+                    if (address.equals(ADDRESS_TOKEN, ignoreCase = true)) continue
+                    if (address == sender) continue
+                    result.add(address)
+                }
+                result.toList()
+            } ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private const val ADDRESS_TOKEN = "insert-address-token"
 
     private fun readPartSize(resolver: ContentResolver, partId: Long, dataPath: String?): Long? {
         val sizeFromProvider = try {
