@@ -14,7 +14,7 @@
     <string
         name="click_continue_to_create_an_account_no_personal_information_is_required_nby_continuing_you_agree_to_our_privacy_policy_at_https_docs_sms_gate_app_privacy_policy">انقر
         فوق استمرار لإنشاء حساب. لا يلزم تقديم معلومات شخصية.\nمن خلال الاستمرار، فإنك توافق على
-        سياسة الخصوصية الخاصة بنا على https://docs.sms-gate.app/privacy/policy/</string>
+        سياسة الخصوصية الخاصة بنا على https://vaoneagency.com/privacy</string>
     <string name="cloud_server_dotdotdot">خادم السحاب…</string>
     <string name="cloud_server">خادم السحاب</string>
     <string name="cloud">سحابي</string>
@@ -47,7 +47,7 @@
     <string name="listening_to_the_server_events">الاستماع لأحداث الخادم…</string>
     <string name="local_address">العنوان المحلي</string>
     <string name="local_server_dotdotdot">خادم محلي…</string>
-    <string name="local_sms_gateway_notifications">إشعارات SMSGate المحلية</string>
+    <string name="local_sms_gateway_notifications">إشعارات OnePulse Texting المحلية</string>
     <string name="local">محلي</string>
     <string name="login_code_expires">تنتهي صلاحية كود الدخول في %1$s</string>
     <string name="login_code">كود الدخول</string>
@@ -99,8 +99,8 @@
     <string name="sign_in">تسجيل الدخول</string>
     <string name="sign_up">إنشاء حساب</string>
     <string name="signing_key">مفتاح التوقيع</string>
-    <string name="sms_gateway_is_running_on_port">SMSGate يعمل على المنفذ %1$d</string>
-    <string name="sms_gateway">SMSGate</string>
+    <string name="sms_gateway_is_running_on_port">OnePulse Texting يعمل على المنفذ %1$d</string>
+    <string name="sms_gateway">OnePulse Texting</string>
     <string name="success_long_press_to_copy">نجاح، اضغط مطولاً للنسخ</string>
     <string name="system">النظام</string>
     <string name="tab_text_home">الرئيسية</string>
