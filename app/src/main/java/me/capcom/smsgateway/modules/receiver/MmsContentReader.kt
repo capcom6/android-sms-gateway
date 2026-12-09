@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.Date
@@ -208,11 +209,13 @@ object MmsContentReader {
                 }
                 result.toList()
             } ?: emptyList()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read MMS recipients from $addrUri", e)
             emptyList()
         }
     }
 
+    private const val TAG = "MmsContentReader"
     private const val ADDRESS_TOKEN = "insert-address-token"
 
     private fun readPartSize(resolver: ContentResolver, partId: Long, dataPath: String?): Long? {
