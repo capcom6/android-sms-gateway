@@ -136,8 +136,20 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "recipients": {
+                "description": "TO and CC addresses of the MMS other than the sender. For a group MMS, the other participants; usually includes the device's own number.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "subject": {
                 "description": "Message subject line.",
+                "nullable": true,
+                "type": "string"
+              },
+              "threadId": {
+                "description": "Device-local Android conversation id (`thread_id`) the MMS was filed under; stable for the same participants on this device.",
                 "nullable": true,
                 "type": "string"
               }
