@@ -232,7 +232,7 @@ the gateway.
 For a group MMS, `recipients` lists the other addresses of the message (its
 TO and CC), so a receiver can tell who else is in the conversation:
 
-- `recipients` excludes the `sender`, but usually includes the device's own
+- `recipients` is sorted and excludes the `sender`, but usually includes the device's own
   number; filter it out against `recipient` if you need only the others. It
   is an empty array for a one-to-one MMS whose provider row has no TO entry,
   and holds whatever the carrier delivered, so it is not guaranteed complete.
