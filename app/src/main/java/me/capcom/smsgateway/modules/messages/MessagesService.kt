@@ -1,41 +1,31 @@
 package me.capcom.smsgateway.modules.messages
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.telephony.SmsManager
 import android.telephony.SmsMessage
-import android.telephony.TelephonyManager
-import android.util.Base64
-import androidx.core.app.ActivityCompat
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.capcom.smsgateway.data.dao.MessagesDao
 import me.capcom.smsgateway.data.entities.Message
 import me.capcom.smsgateway.data.entities.MessageWithRecipients
 import me.capcom.smsgateway.domain.EntitySource
-import me.capcom.smsgateway.domain.MessageContent
 import me.capcom.smsgateway.domain.ProcessingState
-import me.capcom.smsgateway.helpers.PhoneHelper
-import me.capcom.smsgateway.helpers.SubscriptionsHelper
-import me.capcom.smsgateway.modules.encryption.EncryptionService
 import me.capcom.smsgateway.modules.health.domain.CheckResult
 import me.capcom.smsgateway.modules.health.domain.Status
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.messages.data.MessageSort
-import me.capcom.smsgateway.modules.messages.data.SendParams
 import me.capcom.smsgateway.modules.messages.data.SendRequest
 import me.capcom.smsgateway.modules.messages.data.StoredSendRequest
 import me.capcom.smsgateway.modules.messages.exceptions.ConflictException
+import me.capcom.smsgateway.modules.messages.providers.SendMessageProviderFactory
 import me.capcom.smsgateway.modules.messages.workers.LogTruncateWorker
 import me.capcom.smsgateway.modules.messages.workers.SendMessagesWorker
 import me.capcom.smsgateway.modules.mms.MmsSender
@@ -46,12 +36,11 @@ import kotlin.coroutines.coroutineContext
 class MessagesService(
     private val context: Context,
     private val settings: MessagesSettings,
-    private val dao: MessagesDao,    // todo: use MessagesRepository
+    private val dao: MessagesDao,    // reads only: state -> machine, send metadata -> providers, enqueue/pending -> repository
     private val messages: MessagesRepository,
-    private val encryptionService: EncryptionService,
     private val machine: MessageStateService,
     private val logsService: LogsService,
-    private val mmsSender: MmsSender,
+    private val sendProviderFactory: SendMessageProviderFactory,
 ) {
     /**
      * Serializes the worker (KEEP/REPLACE) decisions made from the DB snapshot
@@ -59,11 +48,18 @@ class MessagesService(
      * cannot install a delayed work between the snapshot read and the start call.
      */
     private val sendWorkerLock = Any()
+
+    /**
+     * Serializes the actual send of one message across workers. A replacement
+     * worker (ExistingWorkPolicy.REPLACE, issue #476) waits here until the
+     * in-flight send of the previous worker finishes, then skips the message
+     * via the state re-check in sendMessage() instead of sending it twice.
+     * Held per message only - never across the rate limit / work hours delays.
+     */
+    private val sendMutex = Mutex()
+
     val processingOrder
         get() = settings.processingOrder
-
-    private val countryCode: String? =
-        (context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager).networkCountryIso
 
     //#region Health
     fun healthCheck(): Map<String, CheckResult> {
@@ -212,48 +208,87 @@ class MessagesService(
                 Activity.RESULT_OK -> {
                     val pdu = intent.extras?.getByteArray("pdu")
                     val format = intent.getStringExtra("format")
-                    val message = if (format != null
-                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                    ) {
-                        SmsMessage.createFromPdu(pdu, format)
-                    } else {
-                        SmsMessage.createFromPdu(pdu)
-                    }
 
-                    val rawStatus = message.status
-                    val scAddress = message.serviceCenterAddress
-                    val status = if (format == "3gpp2") {
-                        rawStatus
-                    } else {
-                        rawStatus and 0x7F
-                    }
                     logsService.insert(
                         LogEntry.Priority.DEBUG,
                         MODULE_NAME,
-                        "Delivery report parsed",
+                        "Delivery report received",
                         mapOf(
-                            "format" to (format ?: "default(3gpp)"),
-                            "rawStatus" to rawStatus,
-                            "status" to status,
-                            "scAddress" to scAddress,
+                            "format" to format,
+                            "pduSize" to (pdu?.size ?: 0),
+                            "data" to intent.dataString,
                         )
                     )
 
-                    when {
-                        format == "3gpp2" -> when (rawStatus ushr 24 and 0x3) {
-                            0 -> ProcessingState.Delivered to (rawStatus ushr 16 and 0xFF).takeIf { it > 0 }
+                    val message = try {
+                        if (format != null
+                            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        ) {
+                            SmsMessage.createFromPdu(pdu, format)
+                        } else {
+                            SmsMessage.createFromPdu(pdu)
+                        }
+                    } catch (e: Throwable) {
+                        logsService.insert(
+                            LogEntry.Priority.WARN,
+                            MODULE_NAME,
+                            "Can't parse delivery report",
+                            mapOf(
+                                "format" to format,
+                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
+                                "error" to e.message,
+                            )
+                        )
+                        null
+                    }
+
+                    if (message == null) {
+                        logsService.insert(
+                            LogEntry.Priority.WARN,
+                            MODULE_NAME,
+                            "Delivery report has no parsable PDU, leaving recipient state unchanged",
+                            mapOf(
+                                "format" to format,
+                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
+                            )
+                        )
+                        return
+                    } else {
+                        val rawStatus = message.status
+                        val scAddress = message.serviceCenterAddress
+                        val status = if (format == "3gpp2") {
+                            rawStatus
+                        } else {
+                            rawStatus and 0x7F
+                        }
+                        logsService.insert(
+                            LogEntry.Priority.DEBUG,
+                            MODULE_NAME,
+                            "Delivery report parsed",
+                            mapOf(
+                                "format" to (format ?: "default(3gpp)"),
+                                "rawStatus" to rawStatus,
+                                "status" to status,
+                                "scAddress" to scAddress,
+                            )
+                        )
+
+                        when {
+                            format == "3gpp2" -> when (rawStatus ushr 24 and 0x3) {
+                                0 -> ProcessingState.Delivered to (rawStatus ushr 16 and 0xFF).takeIf { it > 0 }
+                                    ?.let { "Delivery result from SC $scAddress: $it" }
+
+                                1 -> return // SC will make more attempts
+                                else -> ProcessingState.Failed to
+                                    "Delivery result from SC $scAddress: ${rawStatus ushr 16 and 0xFF}"
+                            }
+
+                            status < 0b0100000 -> ProcessingState.Delivered to status.takeIf { it > 0 }
                                 ?.let { "Delivery result from SC $scAddress: $it" }
 
-                            1 -> return // SC will make more attempts
-                            else -> ProcessingState.Failed to
-                                "Delivery result from SC $scAddress: ${rawStatus ushr 16 and 0xFF}"
+                            status < 0b1000000 -> return // SC will make more attempts
+                            else -> ProcessingState.Failed to "Delivery result from SC $scAddress: $status"
                         }
-
-                        status < 0b0100000 -> ProcessingState.Delivered to status.takeIf { it > 0 }
-                            ?.let { "Delivery result from SC $scAddress: $it" }
-
-                        status < 0b1000000 -> return // SC will make more attempts
-                        else -> ProcessingState.Failed to "Delivery result from SC $scAddress: $status"
                     }
                 }
 
@@ -263,9 +298,35 @@ class MessagesService(
             else -> return
         }
 
-        val (id, phone) = intent.dataString?.split("|", limit = 2) ?: return
+        val parts = intent.dataString?.split("|", limit = 2)
+        if (parts == null || parts.size < 2) {
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "Can't correlate message state intent: malformed data",
+                mapOf(
+                    "action" to intent.action,
+                    "data" to intent.dataString,
+                )
+            )
+            return
+        }
+        val (id, phone) = parts
 
-        machine.transitionRecipient(id, phone, state, error)
+        try {
+            machine.transitionRecipient(id, phone, state, error)
+        } catch (e: IllegalArgumentException) {
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "Can't update message state: ${e.message}",
+                mapOf(
+                    "id" to id,
+                    "phone" to phone,
+                    "state" to state,
+                )
+            )
+        }
     }
 
     suspend fun truncateLog() {
@@ -298,7 +359,10 @@ class MessagesService(
                     continue
                 }
 
-                if (!withContext(NonCancellable) { sendMessage(message) }) {
+                val sent = sendMutex.withLock {
+                    withContext(NonCancellable) { sendMessage(message) }
+                }
+                if (!sent) {
                     // if message was not sent - don't need any delay before next message
                     continue
                 }
@@ -380,27 +444,27 @@ class MessagesService(
      * @return `true` if message was sent
      */
     private suspend fun sendMessage(request: StoredSendRequest): Boolean {
+        // Re-check state under the send mutex: while we waited for the slot,
+        // another worker may have already sent this message (REPLACE race,
+        // #476) or it may have been cancelled while in queue. A missing row is
+        // skipped too - there is nothing left to send or to transition.
+        val currentState = dao.get(request.message.id)?.message?.state
+        if (currentState != ProcessingState.Pending) {
+            logsService.insert(
+                LogEntry.Priority.INFO,
+                MODULE_NAME,
+                "Skipping message ${request.message.id} in state $currentState",
+            )
+            return false
+        }
+
         if (request.params.validUntil?.before(Date()) == true) {
             machine.transitionRecipients(request.message.id, ProcessingState.Failed, "TTL expired")
             return false
         }
 
-        // Re-check state: message might have been cancelled while in queue
-        val currentState = dao.get(request.message.id)?.message?.state
-        if (currentState == ProcessingState.Cancelled) {
-            logsService.insert(
-                LogEntry.Priority.INFO,
-                MODULE_NAME,
-                "Skipping cancelled message ${request.message.id}",
-            )
-            return false
-        }
-
         try {
-            when (request.message.content) {
-                is MessageContent.Mms -> sendMMS(request)
-                else -> sendSMS(request)
-            }
+            sendProviderFactory.resolve(request.message.content).send(request)
             return true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -412,253 +476,6 @@ class MessagesService(
         }
 
         return false
-    }
-
-    private suspend fun sendMMS(request: StoredSendRequest) {
-        val message = request.message
-        val id = message.id
-        val content = message.content as MessageContent.Mms
-
-        val simNumber = selectSimNumber(request.id, request.params)
-        if (request.params.simNumber == null && simNumber != null) {
-            dao.updateSimNumber(id, simNumber + 1)
-        }
-
-        // Resolve a subscription ID + MSISDN from the chosen SIM slot (if any).
-        // Verizon and some other US carriers silently drop MMS whose From
-        // header is the insert-address-token, so we pass an explicit MSISDN
-        // whenever the platform exposes one.
-        val subscriptionId = simNumber?.let { SubscriptionsHelper.getSubscriptionId(context, it) }
-        val fromMsisdn = simNumber?.let { SubscriptionsHelper.getPhoneNumber(context, it) }
-            ?: SubscriptionsHelper.getActiveSimCards(context)?.firstOrNull()?.phoneNumber
-
-        val decryptedContent = if (message.isEncrypted) {
-            MessageContent.Mms(
-                subject = content.subject?.let { encryptionService.decrypt(it) },
-                text = content.text?.let { encryptionService.decrypt(it) },
-                attachments = content.attachments.map {
-                    it.copy(
-                        name = it.name?.let { v -> encryptionService.decrypt(v) },
-                        data = encryptionService.decrypt(it.data)
-                    )
-                }
-            )
-        } else content
-
-        val recipients = message.phoneNumbers.map { source ->
-            decryptAndNormalizePhone(
-                source,
-                message.isEncrypted,
-                request.params.skipPhoneValidation
-            )
-        }
-
-        dao.updatePartsCount(id, 1 + decryptedContent.attachments.size)
-
-        // Don't set fromMsisdn — insert-address-token lets the MMSC fill
-        // the From field, which matches how Google Messages composes its
-        // PDUs and is what Verizon's MMSC expects.
-        mmsSender.send(id, recipients, decryptedContent, subscriptionId, fromMsisdn)
-
-        // Move all recipients out of Pending immediately so the worker loop
-        // does not re-pull this message while we wait for ACTION_MMS_SENT.
-        // State transitions to Sent/Failed are driven by processStateIntent.
-        // Only transition recipients that are still Pending: if the
-        // ACTION_MMS_SENT callback already recorded Sent/Failed, the terminal
-        // state must not be overwritten.
-        try {
-            machine.transitionRecipients(id, ProcessingState.Processed)
-        } catch (_: IllegalStateException) {
-            // The ACTION_MMS_SENT callback already advanced recipients to
-            // Sent/Failed before this call executed. This is a benign race
-            // condition; the callback owns the final state.
-        }
-    }
-
-    private fun selectSimNumber(id: Long, params: SendParams): Int? {
-        if (params.simNumber != null) {
-            return params.simNumber - 1
-        }
-
-        val simSlots = SubscriptionsHelper.selectAvailableSimSlots(context)?.sorted() ?: return null
-        if (simSlots.isEmpty()) {
-            throw RuntimeException("No SIMs found")
-        }
-
-        return when (settings.simSelectionMode) {
-            MessagesSettings.SimSelectionMode.OSDefault -> null
-            MessagesSettings.SimSelectionMode.RoundRobin -> simSlots[(id % simSlots.size).toInt()]
-            MessagesSettings.SimSelectionMode.Random -> simSlots.random()
-        }
-    }
-
-    private suspend fun sendSMS(request: StoredSendRequest) {
-        val message = request.message
-        val id = message.id
-
-        val simNumber = selectSimNumber(request.id, request.params)
-        val smsManager: SmsManager = getSmsManager(simNumber)
-
-        if (request.params.simNumber == null && simNumber != null) {
-            dao.updateSimNumber(id, simNumber + 1)
-        }
-
-        val sendFn: (String, PendingIntent, PendingIntent?) -> Unit =
-            when (val content = message.content) {
-                is MessageContent.Text -> {
-                    // Handle text messages
-                    val text = when (message.isEncrypted) {
-                        true -> encryptionService.decrypt(content.text)
-                        false -> content.text
-                    }
-
-                    val parts = smsManager.divideMessage(text)
-                    dao.updatePartsCount(id, parts.size)
-
-                    if (parts.size > 1) {
-                        { phoneNumber: String, sentIntent: PendingIntent, deliveredIntent: PendingIntent? ->
-                            smsManager.sendMultipartTextMessage(
-                                phoneNumber,
-                                null,
-                                parts,
-                                ArrayList(List(parts.size) { sentIntent }),
-                                deliveredIntent?.let { intent -> ArrayList(List(parts.size) { intent }) }
-                            )
-                        }
-                    } else {
-                        { phoneNumber: String, sentIntent: PendingIntent, deliveredIntent: PendingIntent? ->
-                            smsManager.sendTextMessage(
-                                phoneNumber,
-                                null,
-                                text,
-                                sentIntent,
-                                deliveredIntent
-                            )
-                        }
-                    }
-                }
-
-                is MessageContent.Mms ->
-                    throw IllegalStateException("MMS content must be handled via sendMMS")
-
-                is MessageContent.Data -> {
-                    val data = when (message.isEncrypted) {
-                        true -> encryptionService.decrypt(content.data)
-                        false -> content.data
-                    }
-                    val decodedData = try {
-                        Base64.decode(data, Base64.DEFAULT)
-                    } catch (e: IllegalArgumentException) {
-                        throw IllegalArgumentException(
-                            "Invalid Base64 data for message ${message.id}",
-                            e
-                        )
-                    }
-                    dao.updatePartsCount(id, 1);
-
-                    { phoneNumber: String, sentIntent: PendingIntent, deliveredIntent: PendingIntent? ->
-                        smsManager.sendDataMessage(
-                            phoneNumber,
-                            null,  // scAddress
-                            content.port.toShort(),
-                            decodedData,
-                            sentIntent,
-                            deliveredIntent
-                        )
-                    }
-                }
-            }
-
-        request.message.phoneNumbers
-            .forEach { sourcePhoneNumber ->
-                val requestCode = id.hashCode()
-                val sentIntent = PendingIntent.getBroadcast(
-                    context,
-                    requestCode,
-                    Intent(
-                        EventsReceiver.ACTION_SENT,
-                        Uri.parse("$id|$sourcePhoneNumber"),
-                        context,
-                        EventsReceiver::class.java
-                    ),
-                    PendingIntent.FLAG_MUTABLE
-                )
-                val deliveredIntent = when (request.params.withDeliveryReport) {
-                    false -> null
-                    true -> PendingIntent.getBroadcast(
-                        context,
-                        requestCode,
-                        Intent(
-                            EventsReceiver.ACTION_DELIVERED,
-                            Uri.parse("$id|$sourcePhoneNumber"),
-                            context,
-                            EventsReceiver::class.java
-                        ),
-                        PendingIntent.FLAG_MUTABLE
-                    )
-                }
-
-                try {
-                    val normalizedPhoneNumber = decryptAndNormalizePhone(
-                        sourcePhoneNumber, message.isEncrypted, request.params.skipPhoneValidation,
-                    )
-
-                    sendFn(normalizedPhoneNumber, sentIntent, deliveredIntent)
-
-                    machine.transitionRecipient(id, sourcePhoneNumber, ProcessingState.Processed)
-                } catch (th: Throwable) {
-                    logsService.insert(
-                        LogEntry.Priority.ERROR,
-                        MODULE_NAME,
-                        "Can't send message: " + th.message,
-                        mapOf(
-                            "stacktrace" to th.stackTraceToString(),
-                        )
-                    )
-
-                    machine.transitionRecipient(
-                        id,
-                        sourcePhoneNumber,
-                        ProcessingState.Failed,
-                        "sendSMS: " + th.message
-                    )
-                }
-            }
-    }
-
-    @SuppressLint("NewApi")
-    private fun getSmsManager(simNumber: Int?): SmsManager {
-        return if (simNumber != null) {
-            if (ActivityCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_PHONE_STATE
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                throw UnsupportedOperationException("SIM selection requires READ_PHONE_STATE permission")
-            }
-
-            val subscriptionManager = SubscriptionsHelper.getSubscriptionsManager(context)
-                ?: throw UnsupportedOperationException("SIM selection available from API 22")
-
-            subscriptionManager.activeSubscriptionInfoList.find {
-                it.simSlotIndex == simNumber
-            }?.let {
-                if (Build.VERSION.SDK_INT < 31) {
-                    @Suppress("DEPRECATION")
-                    SmsManager.getSmsManagerForSubscriptionId(it.subscriptionId)
-                } else {
-                    context.getSystemService(SmsManager::class.java)
-                        .createForSubscriptionId(it.subscriptionId)
-                }
-            } ?: throw UnsupportedOperationException("SIM ${simNumber + 1} not found")
-        } else {
-            if (Build.VERSION.SDK_INT < 31) {
-                @Suppress("DEPRECATION")
-                SmsManager.getDefault()
-            } else {
-                context.getSystemService(SmsManager::class.java)
-            }
-        }
     }
 
     private fun mmsErrorToMessage(resultCode: Int): String {
@@ -673,19 +490,6 @@ class MessagesService(
             SmsManager.MMS_ERROR_CONFIGURATION_ERROR -> "MMS_ERROR_CONFIGURATION_ERROR (MMS configuration error)"
             SmsManager.MMS_ERROR_NO_DATA_NETWORK -> "MMS_ERROR_NO_DATA_NETWORK (No data network available)"
             else -> "Unknown MMS error: $resultCode"
-        }
-    }
-
-    private suspend fun decryptAndNormalizePhone(
-        source: String,
-        isEncrypted: Boolean,
-        skipValidation: Boolean,
-    ): String {
-        val phone = if (isEncrypted) encryptionService.decrypt(source) else source
-        return if (skipValidation) {
-            phone.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
-        } else {
-            PhoneHelper.filterPhoneNumber(phone, countryCode ?: "RU")
         }
     }
 

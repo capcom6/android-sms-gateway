@@ -16,6 +16,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Firebase dependencies are scoped to the `play` flavor, so the `fdroid` flavor builds without Firebase Cloud Messaging and Google Play Services
 - The `play` flavor keeps the legacy `app-*.apk` and `app-*.aab` artifact filenames, so download links and automation are unaffected by the flavor split
 
+## [v1.79.6] - 2026-12-08
+
+### Added
+- The `battery:charging` health check now reports wireless charging with the `wireless=8` flag [a0ba8efb]
+
+## [v1.79.5] - 2026-12-03
+
+### Fixed
+- A malformed delivery report or message-state intent is now logged as a warning and ignored instead of aborting state handling, so it no longer disrupts message state [e2ee3a9a]
+
+## [v1.79.4] - 2026-11-30
+
+### Fixed
+- A scheduled message is no longer sent twice when a replacement worker takes over an in-flight send — sends are now serialized and the message state is re-checked before dispatch, so the replacement worker skips a message that was already sent (issue #476) [d009031b]
+
+## [v1.79.3] - 2026-11-26
+
+### Changed
+- Cloud message pulls triggered by push/SSE events are now coalesced to at most one request per 5-second window, with a trailing catch-up pull, instead of one full pull per event — newly enqueued messages are fetched within seconds rather than waiting for the 15-minute periodic pull [6aacabe]
+
+## [v1.79.2] - 2026-11-24
+
+### Fixed
+- Setting `receiver.content_provider_enabled` to `null` via `PATCH /settings` now resets the setting to its default (enabled) instead of failing with a validation error; explicit `true`/`false` values and invalid values keep their existing behavior [0abc78b]
+
+## [v1.79.1] - 2026-11-19
+
+### Fixed
+- Local server device IDs now use the 21-character format the API spec requires (`DeviceID char(21)`), so spec-validating clients no longer reject the device's own ID; only newly generated IDs change — existing registrations keep their current ID [e1fc50c]
+
+## [v1.79.0] - 2026-11-17
+
+### Added
+- Maximum inline MMS attachment size is configurable — the new *Max inline attachment size* option in *Settings → Inbox* (default 1 MiB, `0` disables inlining, maximum 64 MiB) controls how large a received MMS attachment may be before it stops being inlined; it can also be set through `PATCH /settings` with `receiver.mms_max_inline_attachment_bytes` [d8f274e]
+
+### Changed
+- MMS attachments larger than the inline limit are no longer included in `mms:downloaded` webhook payloads or cloud inbox uploads — the bytes are kept on the device and can be fetched with `GET /inbox/<messageId>/attachments/<partId>` [d8f274e]
+
+## [v1.78.4] - 2026-11-12
+
 ### Fixed
 - Incoming MMS notifications whose WAP-push headers are unrecognized or undecodable are no longer dropped — the notification is parsed with the AOSP PDU parser, unknown header fields are skipped and logged as warnings, and the `mms:received` webhook fires for these messages [772f8b5]
 - Cloud commands are no longer lost when the notification channel is pinned to SSE_ONLY — the FCM token stored on the server is cleared, so delivery switches to the SSE transport
@@ -1292,7 +1332,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.3...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.6...HEAD
+[v1.79.6]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.5...v1.79.6
+[v1.79.5]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.4...v1.79.5
+[v1.79.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.3...v1.79.4
 [v1.0.0]: https://github.com/capcom6/android-sms-gateway/releases/tag/v1.0.0
 [v1.1.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.0.0...v1.1.0
 [v1.1.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.1.0...v1.1.1
@@ -1416,6 +1459,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v1.65.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.65.2...v1.65.3
 [v1.66.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.65.3...v1.66.0
 [v1.66.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.66.0...v1.66.1
+[v1.67.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.66.2...v1.67.0
+[v1.68.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.67.0...v1.68.0
+[v1.69.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.68.1...v1.69.0
+[v1.70.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.69.0...v1.70.0
+[v1.70.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.0...v1.70.1
+[v1.70.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.1...v1.70.2
+[v1.70.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.2...v1.70.3
 [v1.70.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.3...v1.70.4
 [v1.71.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.70.4...v1.71.0
 [v1.71.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.71.0...v1.71.1
@@ -1435,3 +1485,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v1.77.5]: https://github.com/capcom6/android-sms-gateway/compare/v1.77.4...v1.77.5
 [v1.78.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.77.5...v1.78.0
 [v1.78.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.1...v1.78.2
+[v1.78.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.3...v1.78.4
+[v1.79.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.78.4...v1.79.0
+[v1.79.1]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.0...v1.79.1
+[v1.79.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.1...v1.79.2
+[v1.79.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.2...v1.79.3

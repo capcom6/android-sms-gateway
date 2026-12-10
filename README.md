@@ -71,7 +71,7 @@ SMS Gateway turns your Android smartphone into an SMS gateway. It's a lightweigh
 
 - 📝 **No personal information required:** Creating an account needs no email or personal details. In cloud mode the device is registered only after you sign up or sign in; in local mode you don't need an account at all!
 - 📨 **Send and Receive SMS via API:** Use [our API](https://docs.sms-gate.app/integration/api/) to send messages directly from your applications or services.
-- 🤖 **Support for Android 5.0 and above:** Compatible with Android 5.0 and later versions. [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
+- 🤖 **Support for Android 5.0 (API 21) and above:** [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
 - 👤 **Explicit device registration:** The device never registers itself in the background — in cloud mode you always sign up or sign in first.
 - 🗑️ **Unregister device:** Remove the cloud registration from the device at any time, and sign up or sign in again whenever you need the cloud server.
 
@@ -84,10 +84,10 @@ SMS Gateway turns your Android smartphone into an SMS gateway. It's a lightweigh
 - 📖 **Read received messages:** Access [previously received messages](https://docs.sms-gate.app/features/reading-messages/) via the same webhooks used for real-time notifications.
 - 📎 **MMS download notifications:** Receive webhook notifications when MMS messages are fully downloaded, including message body and attachments.
 - 📤 **Send MMS messages via API:** Send multimedia messages (images, audio, video, files) as Base64-encoded attachments, with an optional subject and text body.
-- 🖼️ **Received MMS attachments:** Attachments of received MMS messages are stored on the device and can be fetched through the inbox API.
+- 🖼️ **Received MMS attachments:** Attachments of received MMS messages are stored on the device and can be fetched through the inbox API. Attachments larger than the configurable inline size limit (*Settings → Inbox*, 1 MiB by default) are kept on the device and omitted from webhook payloads and cloud uploads.
 - 📦 **Batch webhook events:** Receive batched webhook deliveries when multiple messages arrive at once, reducing the number of requests.
 - 🛑 **Cancel pending messages:** Cancel queued messages before they are sent.
-- 🔍 **Message filtering:** Filter the messages list by state (pending, sent, delivered, failed) and type (SMS, MMS, Data SMS) to find messages quickly.
+- 🔍 **Message filtering:** Filter the messages list by state (pending, sent, delivered, failed, cancelled) and type (SMS, MMS, Data SMS) to find messages quickly.
 - ⏳ **Send rate limiting:** Restrict the number of messages sent per period (e.g., per 30 minutes) to avoid operator throttling.
 - ⏰ **Message scheduling:** Schedule messages for future delivery using the optional `scheduleAt` field (it must be a future timestamp).
 
@@ -155,7 +155,7 @@ To use the application, you need to grant the following permissions:
 - **READ_PHONE_STATE**: This permission is optional. If you want to select the SIM card, you can grant this permission.
 - **READ_SMS**: This permission is optional. If you want to read previous SMS messages, you need to grant this permission.
 - **RECEIVE_SMS**: This permission is optional. If you want to receive webhooks on incoming SMS, you need to grant this permission.
-- **RECEIVE_MMS**, **RECEIVE_WAP_PUSH**: This permissions are optional. If you want to receive webhooks on incoming MMS messages, you need to grant these permissions.
+- **RECEIVE_MMS**, **RECEIVE_WAP_PUSH**: These permissions are optional. If you want to receive webhooks on incoming MMS messages, you need to grant these permissions.
 
 ### Installation from APK
 
@@ -178,11 +178,11 @@ Prerequisites:
 
 The `release` and `insecure` variants are signed with your own keystore, which the build expects at `app/keystore.jks` (also gitignored). Gradle reads the signing variables from the process environment, not from a `.env` file, and they are listed in [`.env.example`](.env.example):
 
-| Variable                 | Purpose                                                                | Format        | Example                               |
-| ------------------------ | ---------------------------------------------------------------------- | ------------- | ------------------------------------- |
-| `SIGNING_STORE_PASSWORD` | Password for the keystore file used to sign release builds             | String        | `your-keystore-password`              |
-| `SIGNING_KEY_ALIAS`      | Alias of the key inside the keystore that signs release builds         | String        | `your-key-alias`                      |
-| `SIGNING_KEY_PASSWORD`   | Password for that key alias                                            | String        | `your-key-password`                   |
+| Variable                 | Purpose                                                        | Format | Example                  |
+| ------------------------ | -------------------------------------------------------------- | ------ | ------------------------ |
+| `SIGNING_STORE_PASSWORD` | Password for the keystore file used to sign release builds     | String | `your-keystore-password` |
+| `SIGNING_KEY_ALIAS`      | Alias of the key inside the keystore that signs release builds | String | `your-key-alias`         |
+| `SIGNING_KEY_PASSWORD`   | Password for that key alias                                    | String | `your-key-password`      |
 
 The three signing variables are read by `signingConfigs.release` in `app/build.gradle`. The `debug` and `debugInsecure` variants are signed with the default Android debug keystore and need none of them.
 
@@ -346,16 +346,20 @@ Follow these steps to set up webhooks:
       http://<device_local_ip>:8080/webhooks
     ```
 3. Send an SMS to the device.
-4. The application will dispatch POST request to the specified URL with a payload such as:
+4. The application will send a POST request to the specified URL with a payload such as:
 
     ```json
     {
+      "id": "evt_12345abcde",
+      "webhookId": "unique-id",
       "event": "sms:received",
+      "deviceId": "PyDmBQZZXYmyxMwED8Fzy",
       "payload": {
         "messageId": "msg_12345abcde",
-        "message": "Received SMS text",
-        "phoneNumber": "+19162255887",
+        "sender": "+19162255887",
+        "recipient": "+19162255888",
         "simNumber": 1,
+        "message": "Received SMS text",
         "receivedAt": "2024-06-07T11:41:31.000+07:00"
       }
     }
