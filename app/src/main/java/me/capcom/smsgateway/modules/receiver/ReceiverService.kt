@@ -14,8 +14,10 @@ import me.capcom.smsgateway.modules.incoming.db.IncomingMessageType
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
+import me.capcom.smsgateway.modules.receiver.data.SentMessage
 import me.capcom.smsgateway.modules.webhooks.WebHooksService
 import me.capcom.smsgateway.modules.webhooks.domain.WebHookEvent
+import me.capcom.smsgateway.modules.webhooks.payload.MessageDeviceSentPayload
 import me.capcom.smsgateway.modules.webhooks.payload.MmsBatchDownloadedPayload
 import me.capcom.smsgateway.modules.webhooks.payload.MmsBatchReceivedPayload
 import me.capcom.smsgateway.modules.webhooks.payload.MmsDownloadedPayload
@@ -37,6 +39,7 @@ class ReceiverService : KoinComponent {
     private val eventsReceiver by lazy { EventsReceiver() }
     private val mmsContentObserver by lazy { MmsContentObserver() }
     private val smsContentObserver by lazy { SmsContentObserver() }
+    private val smsSentContentObserver by lazy { SmsSentContentObserver() }
 
     fun start(context: Context) {
         MessagesReceiver.start(context)
@@ -46,9 +49,11 @@ class ReceiverService : KoinComponent {
         if (receiverSettings.contentProviderEnabled) {
             smsContentObserver.start()
         }
+        smsSentContentObserver.start()
     }
 
     fun stop(context: Context) {
+        smsSentContentObserver.stop()
         smsContentObserver.stop()
         mmsContentObserver.stop()
         eventsReceiver.stop()
@@ -124,6 +129,29 @@ class ReceiverService : KoinComponent {
                 "ReceiverService::process - message processed",
             )
         }
+    }
+
+    fun processDeviceSent(context: Context, message: SentMessage) {
+        if (message.creator == context.packageName) {
+            return
+        }
+
+        val simSlotIndex = message.subscriptionId?.let {
+            SubscriptionsHelper.getSimSlotIndex(context, it)
+        }
+
+        webHooksService.emit(
+            context,
+            WebHookEvent.MessageDeviceSent,
+            MessageDeviceSentPayload(
+                messageId = (message.id to message.date).hashCode().toUInt().toString(16),
+                sender = simSlotIndex?.let { SubscriptionsHelper.getPhoneNumber(context, it) },
+                recipient = message.address,
+                simNumber = simSlotIndex?.let { it + 1 },
+                message = message.body,
+                sentAt = message.date,
+            ),
+        )
     }
 
     private fun saveAndBuildPayload(

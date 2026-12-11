@@ -1,148 +1,31 @@
 package me.capcom.smsgateway.modules.receiver
 
-import android.content.Context
-import android.content.pm.PackageManager
-import android.database.ContentObserver
 import android.net.Uri
-import android.os.Handler
-import android.os.HandlerThread
-import androidx.core.content.ContextCompat
-import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
-import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-class MmsContentObserver : KoinComponent {
-    private val context: Context by inject()
+class MmsContentObserver : BaseContentObserver(MMS_URI, "MMS inbox") {
     private val storage: StateStorage by inject()
     private val receiverSvc: ReceiverService by inject()
-    private val logsService: LogsService by inject()
     private val receiverSettings: ReceiverSettings by inject()
 
-    private var handlerThread: HandlerThread? = null
-    private var observer: ContentObserver? = null
-
-    fun start() {
-        if (observer != null) {
-            return
-        }
-
-        if (!canReadSms()) {
-            logsService.insert(
-                LogEntry.Priority.WARN,
-                MODULE_NAME,
-                "MMS inbox observer not started because READ_SMS is not granted",
-            )
-            return
-        }
-
-        // Initialize high-water mark to current max ID if not set
+    override fun initializeHighWaterMark() {
         if (storage.mmsLastProcessedID == 0L) {
-            storage.mmsLastProcessedID = queryMaxMmsId()
-        }
-
-        val thread = HandlerThread("MmsContentObserver").apply { start() }
-        handlerThread = thread
-        val handler = Handler(thread.looper)
-
-        val obs = object : ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) {
-                super.onChange(selfChange)
-                processNewMessages()
-            }
-        }
-        observer = obs
-
-        context.contentResolver.registerContentObserver(
-            Uri.parse("content://mms"),
-            true,
-            obs,
-        )
-
-        // Catch up rows that arrived while the app process was stopped or before
-        // READ_SMS was granted. ContentObserver callbacks are edge-triggered, so
-        // already-inserted MMS rows would otherwise remain pending forever.
-        handler.post { processNewMessages() }
-    }
-
-    fun stop() {
-        observer?.let { context.contentResolver.unregisterContentObserver(it) }
-        observer = null
-        handlerThread?.quitSafely()
-        handlerThread = null
-    }
-
-    private fun queryMaxMmsId(): Long {
-        if (!canReadSms()) return 0
-
-        val cursor = try {
-            context.contentResolver.query(
-                Uri.parse("content://mms"),
-                arrayOf("_id"),
-                null, null,
-                "_id DESC LIMIT 1"
-            )
-        } catch (e: SecurityException) {
-            logsService.insert(
-                LogEntry.Priority.WARN,
-                MODULE_NAME,
-                "Unable to initialize MMS inbox high-water mark because provider access was denied",
-                mapOf("error" to (e.message ?: e.toString())),
-            )
-            return 0
-        } ?: return 0
-
-        return cursor.use { c ->
-            if (c.moveToFirst()) c.getLong(0) else 0
+            storage.mmsLastProcessedID = queryMax(MMS_URI, "_id") ?: 0
         }
     }
 
-    private fun processNewMessages() {
-        try {
-            processNewMessagesInternal()
-        } catch (e: Throwable) {
-            logsService.insert(
-                LogEntry.Priority.ERROR,
-                MODULE_NAME,
-                "MMS inbox processing failed",
-                mapOf(
-                    "error" to (e.message ?: e.toString()),
-                    "stackTrace" to e.stackTraceToString(),
-                ),
-            )
-        }
-    }
-
-    private fun processNewMessagesInternal() {
-        if (!canReadSms()) {
-            logsService.insert(
-                LogEntry.Priority.WARN,
-                MODULE_NAME,
-                "Skipping MMS inbox processing because READ_SMS is not granted",
-            )
-            return
-        }
-
+    override fun processNewMessages() {
         val mark = storage.mmsLastProcessedID
         // msg_type 132 = retrieve-conf (fully downloaded), msg_box 1 = inbox
-        val cursor = try {
-            context.contentResolver.query(
-                Uri.parse("content://mms"),
-                arrayOf("_id"),
-                "_id > ? AND m_type = 132 AND msg_box = 1",
-                arrayOf(mark.toString()),
-                "_id ASC"
-            )
-        } catch (e: SecurityException) {
-            logsService.insert(
-                LogEntry.Priority.WARN,
-                MODULE_NAME,
-                "Skipping MMS inbox processing because provider access was denied",
-                mapOf("error" to (e.message ?: e.toString())),
-            )
-            return
-        } ?: return
+        val cursor = query(
+            MMS_URI,
+            arrayOf("_id"),
+            "_id > ? AND m_type = 132 AND msg_box = 1",
+            arrayOf(mark.toString()),
+            "_id ASC"
+        ) ?: return
 
         cursor.use { c ->
             while (c.moveToNext()) {
@@ -252,13 +135,8 @@ class MmsContentObserver : KoinComponent {
         }
     }
 
-    private fun canReadSms(): Boolean = ContextCompat.checkSelfPermission(
-        context,
-        android.Manifest.permission.READ_SMS,
-    ) == PackageManager.PERMISSION_GRANTED
-
     companion object {
-        private const val TAG = "MmsContentObserver"
+        private val MMS_URI = Uri.parse("content://mms")
         private const val MMS_DOWNLOAD_MAX_RETRIES = 3
         private const val MMS_DOWNLOAD_RETRY_DELAY_MS = 1500L
     }
