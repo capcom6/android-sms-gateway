@@ -34,6 +34,33 @@
         "title": "BatchEventPayload",
         "type": "object"
       },
+      "MessageDeviceSentPayload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SmsEventPayload"
+          },
+          {
+            "properties": {
+              "message": {
+                "description": "The content of the SMS message sent.",
+                "type": "string"
+              },
+              "sentAt": {
+                "description": "The timestamp when the messaging app accepted the SMS message. This can be earlier than when the message actually left the device.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "sentAt"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Payload of `message:device-sent` event. The `messageId` is a fingerprint of the message's row in the device's SMS store, built from its row ID and timestamp. A new row that reuses a deleted row's ID gets a different `messageId`.",
+        "title": "MessageDeviceSentPayload"
+      },
       "MmsBatchDownloadedPayload": {
         "allOf": [
           {
@@ -1675,6 +1702,7 @@
           "sms:received",
           "sms:data-received",
           "sms:sent",
+          "message:device-sent",
           "sms:delivered",
           "sms:failed",
           "sms:cancelled",
@@ -1699,6 +1727,7 @@
           "WebhookEventSmsCancelled": "Triggered when an SMS is cancelled.",
           "WebhookEventSmsDataReceived": "Triggered when a data SMS is received.",
           "WebhookEventSmsDelivered": "Triggered when an SMS is delivered.",
+          "WebhookEventMessageDeviceSent": "Triggered when an SMS is sent from another messaging app on the device.",
           "WebhookEventSmsFailed": "Triggered when an SMS processing fails.",
           "WebhookEventSmsReceived": "Triggered when an SMS is received.",
           "WebhookEventSmsSent": "Triggered when an SMS is sent.",
@@ -1708,6 +1737,7 @@
           "Triggered when an SMS is received.",
           "Triggered when a data SMS is received.",
           "Triggered when an SMS is sent.",
+          "Triggered when an SMS is sent from another messaging app on the device.",
           "Triggered when an SMS is delivered.",
           "Triggered when an SMS processing fails.",
           "Triggered when an SMS is cancelled.",
@@ -1724,6 +1754,7 @@
           "WebhookEventSmsReceived",
           "WebhookEventSmsDataReceived",
           "WebhookEventSmsSent",
+          "WebhookEventMessageDeviceSent",
           "WebhookEventSmsDelivered",
           "WebhookEventSmsFailed",
           "WebhookEventSmsCancelled",
@@ -1837,6 +1868,9 @@
               },
               {
                 "$ref": "#/components/schemas/SmsSentPayload"
+              },
+              {
+                "$ref": "#/components/schemas/MessageDeviceSentPayload"
               },
               {
                 "$ref": "#/components/schemas/SmsDeliveredPayload"
