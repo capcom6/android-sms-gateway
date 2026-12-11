@@ -11,6 +11,8 @@ import java.util.Date
 
 object MmsContentReader {
 
+    private const val ADDR_TYPE_TO = 151
+
     data class MmsMessage(
         val id: Long,
         val sender: String,
@@ -20,6 +22,7 @@ object MmsContentReader {
         val attachments: List<MmsAttachment>,
         val subscriptionId: Int?,
         val textOmitted: Boolean = false,
+        val recipients: List<String> = emptyList(),
     )
 
     data class MmsAttachment(
@@ -92,6 +95,19 @@ object MmsContentReader {
         )?.use { c ->
             if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
         } ?: "unknown"
+
+        val recipients = resolver.query(
+            addrUri,
+            arrayOf("address"),
+            "type = $ADDR_TYPE_TO",
+            null, null,
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    c.getString(0)?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+            }
+        }?.distinct()?.sorted() ?: emptyList()
 
         // 3. Parts (body text + attachment metadata)
         val partUri = Uri.parse("content://mms/$mmsId/part")
@@ -172,6 +188,7 @@ object MmsContentReader {
             attachments = attachments,
             subscriptionId = subscriptionId,
             textOmitted = textOmitted,
+            recipients = recipients,
         )
     }
 

@@ -183,7 +183,8 @@ class MmsContentObserver : KoinComponent {
                 mmsId,
                 receiverSettings.mmsMaxInlineAttachmentBytes,
             ) ?: return
-            val needsRetry = message.sender == "unknown" || (message.body.isNullOrBlank() && message.attachments.isEmpty())
+            val needsRetry =
+                message.sender == "unknown" || (message.body.isNullOrBlank() && message.attachments.isEmpty())
             if (!needsRetry) break
             if (attempt < MMS_DOWNLOAD_MAX_RETRIES) {
                 logsService.insert(
@@ -199,10 +200,16 @@ class MmsContentObserver : KoinComponent {
         message?.let { msg ->
             logOmittedParts(msg)
 
+            val messageId = if (receiverSettings.mmsGlobalMessageId) {
+                msg.globalId()
+            } else {
+                msg.localId()
+            }
+
             receiverSvc.process(
                 context,
                 InboxMessage.MMS(
-                    mmsId.toString(),
+                    messageId,
                     msg.body,
                     msg.subject,
                     msg.attachments.map {

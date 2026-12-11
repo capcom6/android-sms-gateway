@@ -65,14 +65,14 @@ class InboxUploadService : KoinComponent {
     private suspend fun mapAndEncrypt(message: InboxMessage): Mapped? {
         return when (message) {
             is InboxMessage.Text -> Mapped(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = message.id,
                 type = InboxMessageType.SMS,
                 contentEncrypted = encryptionService.encrypt(message.text),
                 attachmentsEncrypted = null,
             )
 
             is InboxMessage.Data -> Mapped(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = message.id,
                 type = InboxMessageType.DATA_SMS,
                 contentEncrypted = encryptionService.encrypt(
                     Base64.encodeToString(message.data ?: ByteArray(0), Base64.NO_WRAP),
@@ -90,7 +90,7 @@ class InboxUploadService : KoinComponent {
                         MODULE_NAME,
                         "MMS attachments are too large to be uploaded to the cloud server",
                         mapOf(
-                            "messageId" to message.messageId,
+                            "messageId" to message.id,
                             "partIds" to omitted.map { it.partId },
                             "sizes" to omitted.map { it.size },
                         ),
@@ -108,7 +108,7 @@ class InboxUploadService : KoinComponent {
                     )
                 }
                 Mapped(
-                    messageId = message.messageId,
+                    messageId = message.id,
                     type = InboxMessageType.MMS_DOWNLOADED,
                     contentEncrypted = encryptionService.encrypt(message.body ?: ""),
                     attachmentsEncrypted = gson.toJson(attachments),
