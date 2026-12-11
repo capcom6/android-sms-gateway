@@ -177,7 +177,7 @@ class ReceiverService : KoinComponent {
 
         return when (message) {
             is InboxMessage.Text -> WebHookEvent.SmsReceived to SmsEventPayload.SmsReceived(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = incoming.id,
                 message = message.text,
                 sender = incoming.sender,
                 simNumber = simNumber,
@@ -186,7 +186,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.Data -> WebHookEvent.SmsDataReceived to SmsEventPayload.SmsDataReceived(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = incoming.id,
                 data = Base64.encodeToString(message.data, Base64.NO_WRAP),
                 simNumber = simNumber,
                 receivedAt = message.date,
@@ -195,7 +195,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.MmsHeaders -> WebHookEvent.MmsReceived to MmsReceivedPayload(
-                messageId = message.messageId ?: message.transactionId,
+                messageId = incoming.id,
                 simNumber = simNumber,
                 transactionId = message.transactionId,
                 subject = message.subject,
@@ -207,7 +207,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.MMS -> WebHookEvent.MmsDownloaded to MmsDownloadedPayload(
-                messageId = message.messageId,
+                messageId = incoming.id,
                 sender = incoming.sender,
                 recipient = recipient,
                 simNumber = simNumber,
@@ -381,8 +381,14 @@ class ReceiverService : KoinComponent {
                     receiverSettings.mmsMaxInlineAttachmentBytes,
                 ) ?: continue
 
+                val messageId = if (receiverSettings.mmsGlobalMessageId) {
+                    message.globalId()
+                } else {
+                    message.localId()
+                }
+
                 val inboxMessage = InboxMessage.MMS(
-                    messageId = mmsId.toString(),
+                    messageId = messageId,
                     body = message.body,
                     subject = message.subject,
                     attachments = message.attachments.map {

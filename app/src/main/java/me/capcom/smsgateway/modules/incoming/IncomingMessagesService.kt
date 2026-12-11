@@ -36,7 +36,7 @@ class IncomingMessagesService(
         }
 
         return IncomingMessage(
-            id = buildId(message),
+            id = message.id,
             type = type,
             sender = message.address,
             recipient = recipient,
@@ -138,18 +138,12 @@ class IncomingMessagesService(
         return repository.select(type, from, to, limit, offset)
     }
 
-    fun getById(id: String): IncomingMessage? {
-        return repository.selectById(id)
-    }
-
     fun findAttachment(id: String, partId: Long): MmsAttachmentStorage.StoredAttachment? {
-        attachmentStorage.find(id, partId)?.let { return it }
-        if (id.contains(':')) return null
-        return attachmentStorage.find(mmsInboxId(id), partId)
+        return attachmentStorage.find(id, partId)
     }
 
     fun isMessageProcessed(message: InboxMessage): Boolean {
-        return getById(buildId(message)) != null
+        return repository.selectById(message.id) != null
     }
 
     fun start(context: Context) {
@@ -166,20 +160,6 @@ class IncomingMessagesService(
         repository.truncate(System.currentTimeMillis() - lifetime * 86400000L)
         attachmentStorage.cleanup(lifetime)
     }
-
-    private fun buildId(message: InboxMessage): String {
-        val prefix = when (message) {
-            is InboxMessage.Data -> "data:"
-            is InboxMessage.MMS -> return mmsInboxId(message.messageId)
-            is InboxMessage.MmsHeaders -> "mms-header:"
-            is InboxMessage.Text -> "text:"
-        }
-
-        return prefix + message.hashCode().toString()
-    }
-
-    private fun mmsInboxId(providerMmsId: String): String =
-        "mms:" + providerMmsId.hashCode()
 
     private fun InboxMessage.toPreview(): String {
         return when (this) {
