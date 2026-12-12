@@ -30,18 +30,32 @@ class SignalMonitor(
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            signalStrength.cellSignalStrengths.firstOrNull()?.dbm
-                ?.takeIf { it != Int.MAX_VALUE }
-                ?.let { dbm ->
-                    checks["dbm"] = CheckResult(
-                        Status.PASS,
-                        dbm.toLong(),
-                        "dBm",
-                        "Cellular signal strength"
-                    )
-                }
+            selectStrongestCell(signalStrength.cellSignalStrengths) { it.level }?.let { cell ->
+                checks["level"] = CheckResult(
+                    Status.PASS,
+                    cell.level.toLong(),
+                    "level",
+                    "Cellular signal level, from 0 (none) to 4 (full)"
+                )
+
+                cell.dbm
+                    .takeIf { it != Int.MAX_VALUE }
+                    ?.let { dbm ->
+                        checks["dbm"] = CheckResult(
+                            Status.PASS,
+                            dbm.toLong(),
+                            "dBm",
+                            "Cellular signal strength"
+                        )
+                    }
+            }
         }
 
         return checks
     }
 }
+
+internal fun <T> selectStrongestCell(
+    cellSignalStrengths: List<T>,
+    levelOf: (T) -> Int,
+): T? = cellSignalStrengths.maxByOrNull(levelOf)

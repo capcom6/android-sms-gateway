@@ -208,7 +208,8 @@ class ConnectionService(
             is CellSignalStrengthNr -> CellularNetworkType.Mobile5G
             is CellSignalStrengthLte -> CellularNetworkType.Mobile4G
             is CellSignalStrengthWcdma, is CellSignalStrengthTdscdma -> CellularNetworkType.Mobile3G
-            is CellSignalStrengthGsm, is CellSignalStrengthCdma -> CellularNetworkType.Mobile2G
+            is CellSignalStrengthGsm -> CellularNetworkType.Mobile2G
+            is CellSignalStrengthCdma -> cellularNetworkTypeForCdma(tm.dataNetworkType)
             else -> CellularNetworkType.Unknown
         }
     }
@@ -219,3 +220,12 @@ class ConnectionService(
         }
     }
 }
+
+internal fun cellularNetworkTypeForCdma(dataNetworkType: Int): CellularNetworkType =
+    when (dataNetworkType) {
+        TelephonyManager.NETWORK_TYPE_EVDO_0,
+        TelephonyManager.NETWORK_TYPE_EVDO_A,
+        TelephonyManager.NETWORK_TYPE_EVDO_B,
+        TelephonyManager.NETWORK_TYPE_EHRPD -> CellularNetworkType.Mobile3G
+        else -> CellularNetworkType.Mobile2G
+    }
