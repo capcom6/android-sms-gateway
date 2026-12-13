@@ -122,7 +122,7 @@ class RSAEncryptionProvider(
 
     private fun decodeOaep(em: ByteArray, digestAlg: String, mgfDigestAlg: String): ByteArray {
         val hLen = MessageDigest.getInstance(digestAlg).digestLength
-        if (em.size < 2 * hLen + 2 || em[0].toInt() != 0) {
+        if (em.size < 2 * hLen + 2) {
             throw RuntimeException("Invalid OAEP padding")
         }
 
@@ -132,14 +132,26 @@ class RSAEncryptionProvider(
         val db = xor(maskedDb, mgf1(seed, maskedDb.size, mgfDigestAlg))
         val lHash = MessageDigest.getInstance(digestAlg).digest(ByteArray(0))
 
-        var bad = 0
+        var bad = em[0].toInt()
         for (i in 0 until hLen) bad = bad or (db[i].toInt() xor lHash[i].toInt())
-        var idx = hLen
-        while (idx < db.size && db[idx].toInt() == 0) idx++
-        if (bad != 0 || idx >= db.size || db[idx].toInt() != 1) {
+        var delimiter = 0
+        var found = false
+        for (i in hLen until db.size) {
+            val b = db[i].toInt()
+            if (!found) {
+                if (b == 1) {
+                    delimiter = i
+                    found = true
+                } else if (b != 0) {
+                    bad = bad or 1
+                }
+            }
+        }
+        if (!found) bad = bad or 1
+        if (bad != 0) {
             throw RuntimeException("Invalid OAEP padding")
         }
-        return db.copyOfRange(idx + 1, db.size)
+        return db.copyOfRange(delimiter + 1, db.size)
     }
 
     private fun mgf1(seed: ByteArray, length: Int, digestAlg: String): ByteArray {
