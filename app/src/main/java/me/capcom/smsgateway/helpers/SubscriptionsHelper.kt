@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.SubscriptionManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import me.capcom.smsgateway.modules.localserver.domain.SimCard
 
@@ -165,6 +166,15 @@ object SubscriptionsHelper {
                 ?.takeIf { it.isNotBlank() }
         } else {
             null
-        } ?: info.number?.takeIf { it.isNotBlank() }
+        } ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            resolvePhoneNumberPreTiramisu(info)
+        } else {
+            null
+        }
     }
+
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
+    private fun resolvePhoneNumberPreTiramisu(
+        info: android.telephony.SubscriptionInfo,
+    ): String? = info.number?.takeIf { it.isNotBlank() }
 }

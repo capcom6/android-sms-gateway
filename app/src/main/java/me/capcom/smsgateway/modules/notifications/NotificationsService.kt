@@ -56,6 +56,13 @@ class NotificationsService(
         }
     }
 
+    private fun pendingIntentFlags(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else {
+            0
+        }
+
     fun notify(context: Context, id: Int, contentText: String) {
         notificationManager.notify(id, makeNotification(context, id, contentText))
     }
@@ -77,7 +84,7 @@ class NotificationsService(
                         0,
                         contentIntentFactories[id]?.invoke(context)
                             ?: context.packageManager.getLaunchIntentForPackage(context.packageName),
-                        PendingIntent.FLAG_IMMUTABLE
+                        pendingIntentFlags()
                     )
             )
             .apply { builders[id]?.invoke(this) }

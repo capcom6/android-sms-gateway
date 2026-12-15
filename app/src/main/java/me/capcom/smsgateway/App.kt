@@ -62,6 +62,8 @@ class App: Application() {
             )
         }
 
+        FlavorMigration.run()
+
         Thread.setDefaultUncaughtExceptionHandler(
             GlobalExceptionHandler(
                 Thread.getDefaultUncaughtExceptionHandler()!!,

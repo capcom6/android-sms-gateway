@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.telephony.SmsManager
 import androidx.core.app.ActivityCompat
 import me.capcom.smsgateway.data.dao.MessagesDao
@@ -142,8 +143,15 @@ abstract class BaseSmsSendProvider(
             context,
             EventsReceiver::class.java
         ),
-        PendingIntent.FLAG_MUTABLE
+        pendingIntentFlags()
     )
+
+    private fun pendingIntentFlags(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_MUTABLE
+        } else {
+            0
+        }
 
     protected abstract suspend fun buildPayload(request: StoredSendRequest, smsManager: SmsManager): SmsPayload
 

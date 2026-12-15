@@ -97,7 +97,7 @@ class KeyStore(
         val kpg = KeyPairGenerator.getInstance(RSA_ALGORITHM, ANDROID_KEYSTORE)
         val spec = KeyPairGeneratorSpec.Builder(context)
             .setAlias(alias)
-            .setKeyType(RSA_ALGORITHM)
+            .setKeyType(KeyProperties.KEY_ALGORITHM_RSA)
             .setKeySize(2048)
             // No setEncryptionRequired() call: pre-M API is parameterless and
             // sets the flag to true (encryption at rest required, which blocks
