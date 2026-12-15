@@ -71,7 +71,7 @@ SMS Gateway turns your Android smartphone into an SMS gateway. It's a lightweigh
 
 - 📝 **No personal information required:** Creating an account needs no email or personal details. In cloud mode the device is registered only after you sign up or sign in; in local mode you don't need an account at all!
 - 📨 **Send and Receive SMS via API:** Use [our API](https://docs.sms-gate.app/integration/api/) to send messages directly from your applications or services.
-- 🤖 **Support for Android 6.0 (API 23) and above:** [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
+- 🤖 **Support for Android 5.0/5.1 (API 21/22) with the `legacyApi21` flavor, or Android 6.0+ (API 23+) with `modern`:** [See Android 15 Note](https://docs.sms-gate.app/faq/general/#does-the-app-support-android-15)
 - 👤 **Explicit device registration:** The device never registers itself in the background — in cloud mode you always sign up or sign in first.
 - 🗑️ **Unregister device:** Remove the cloud registration from the device at any time, and sign up or sign in again whenever you need the cloud server.
 
@@ -138,14 +138,21 @@ You can install app to your device from [prebuilt APK](https://github.com/capcom
 
 ### Build Variants
 
-The project provides two pre-built variants:
+The project provides two product flavors, each with two pre-built variants:
+
+- **`modern`**: Android 6.0+ (API 23+), Firebase Cloud Messaging installation-ID registration.
+- **`legacyApi21`**: Android 5.0/5.1 (API 21/22), legacy FCM token registration, and the pre-M Android Keystore E2E path. Multi-SIM is unavailable on API 21; battery-optimization controls are unavailable before API 23.
+
+Build types:
 
 - **Secure (release) build**: Production-ready with strict security configurations. This is the recommended build for production deployments.
 - **Insecure build**: For development and testing with cleartext traffic allowed. **This build should never be used in public environments.**
 
+Both flavors share the same `applicationId` and `versionCode`; release artifacts are distinguished by filename (`app-release.apk` vs `app-legacyApi21-release.apk`).
+
 ### Prerequisites
 
-You need an Android device with Android 6.0 (Marshmallow) or above for using the application.
+You need an Android device with Android 5.0 (API 21) or above and the `legacyApi21` build, or Android 6.0 (API 23) or above with the `modern` build.
 
 #### Permissions
 
@@ -193,16 +200,19 @@ cp .env.example .env
 # fill in your values, then:
 set -a; source .env; set +a
 
-./gradlew test             # run unit tests
-./gradlew assembleDebug    # debug build, signed with the default debug keystore
-./gradlew assembleInsecure # insecure development build, signed with the release keystore
-./gradlew assembleRelease  # secure release build, signed with the release keystore
-./gradlew bundleRelease    # release App Bundle (.aab)
+./gradlew test                                      # unit tests for all flavors
+./gradlew lint                                      # lint for all flavors
+./gradlew assembleModernDebug                       # modern debug build
+./gradlew assembleLegacyApi21Debug                  # Android 5 debug build
+./gradlew assembleModernRelease                     # modern secure release build
+./gradlew assembleLegacyApi21Release                # Android 5 secure release build
+./gradlew bundleModernRelease                       # modern release App Bundle (.aab)
+./gradlew bundleLegacyApi21Release                  # Android 5 release App Bundle (.aab)
 ```
 
-`app/build.gradle` defines four build variants:
+`app/build.gradle` defines two flavors × four build types. Build types:
 
-| Variant         | Signing          | Network traffic                             | Use                     |
+| Build type      | Signing          | Network traffic                             | Use                     |
 | --------------- | ---------------- | ------------------------------------------- | ----------------------- |
 | `release`       | Release keystore | TLS only (cleartext allowed to `127.0.0.1`) | Production              |
 | `insecure`      | Release keystore | Cleartext allowed                           | Development and testing |

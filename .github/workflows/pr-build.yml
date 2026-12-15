@@ -26,15 +26,22 @@ jobs:
     if: github.event.pull_request.draft == false
     needs: [build]
     steps:
-      - name: Download release artifacts
+      - name: Download modern artifacts
         uses: actions/download-artifact@v4
         with:
-          name: release-artifacts
-
-      - name: Download insecure artifacts
+          name: modern-release-artifacts
+      - name: Download modern insecure artifacts
         uses: actions/download-artifact@v4
         with:
-          name: insecure-artifacts
+          name: modern-insecure-artifacts
+      - name: Download legacy artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: legacyApi21-release-artifacts
+      - name: Download legacy insecure artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: legacyApi21-insecure-artifacts
 
       - name: Upload to S3
         uses: capcom6/upload-s3-action@master
@@ -46,10 +53,14 @@ jobs:
           aws_bucket: ${{ secrets.AWS_BUCKET }}
           endpoint: ${{ secrets.AWS_ENDPOINT }}
           source_files: |
-            ./apk/release/app-release.apk
-            ./bundle/release/app-release.aab
-            ./apk/insecure/app-insecure.apk
-            ./bundle/insecure/app-insecure.aab
+            ./apk/modern/release/app-release.apk
+            ./bundle/modern/release/app-release.aab
+            ./apk/modern/insecure/app-insecure.apk
+            ./bundle/modern/insecure/app-insecure.aab
+            ./apk/legacyApi21/release/app-legacyApi21-release.apk
+            ./bundle/legacyApi21/release/app-legacyApi21-release.aab
+            ./apk/legacyApi21/insecure/app-legacyApi21-insecure.apk
+            ./bundle/legacyApi21/insecure/app-legacyApi21-insecure.aab
           destination_dir: apk/${{ github.event.pull_request.head.sha }}
 
       - name: Find Comment
@@ -68,11 +79,15 @@ jobs:
           body: |
             ## 🤖 Pull request artifacts
 
-            | file | commit |
-            | ---- | ------ |
-            | [`app-release.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-release.apk) | ${{ github.event.pull_request.head.sha }} |
-            | [`app-release.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-release.aab) | ${{ github.event.pull_request.head.sha }} |
-            | [`app-insecure.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-insecure.apk) | ${{ github.event.pull_request.head.sha }} |
-            | [`app-insecure.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-insecure.aab) | ${{ github.event.pull_request.head.sha }} |
+            | file | flavor | commit |
+            | ---- | ------ | ------ |
+            | [`app-release.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-release.apk) | modern | ${{ github.event.pull_request.head.sha }} |
+            | [`app-release.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-release.aab) | modern | ${{ github.event.pull_request.head.sha }} |
+            | [`app-insecure.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-insecure.apk) | modern | ${{ github.event.pull_request.head.sha }} |
+            | [`app-insecure.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-insecure.aab) | modern | ${{ github.event.pull_request.head.sha }} |
+            | [`app-legacyApi21-release.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-legacyApi21-release.apk) | legacyApi21 | ${{ github.event.pull_request.head.sha }} |
+            | [`app-legacyApi21-release.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-legacyApi21-release.aab) | legacyApi21 | ${{ github.event.pull_request.head.sha }} |
+            | [`app-legacyApi21-insecure.apk`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-legacyApi21-insecure.apk) | legacyApi21 | ${{ github.event.pull_request.head.sha }} |
+            | [`app-legacyApi21-insecure.aab`](https://s3.sms-gate.app/apk/${{ github.event.pull_request.head.sha }}/app-legacyApi21-insecure.aab) | legacyApi21 | ${{ github.event.pull_request.head.sha }} |
 
           edit-mode: replace

@@ -7,17 +7,27 @@ on:
 jobs:
   # Device-paired E2E lives behind Android Keystore, whose RSA-OAEP behaviour is
   # API-level dependent, so a JVM unit test cannot cover it - build-apk.yml only runs
-  # `./gradlew test`. These levels are the ones that matter: 25 and 30 exercise the
-  # Keystore1 provider, and 35 is the first level on which Keystore2 enforces the
-  # MGF1 digest against the key's authorised set. The pre-M KeyPairGeneratorSpec
-  # branch (API 21-22) is not covered here. Dropping any of these levels silently
-  # re-opens the MGF1 regression that shipped broken in v1.77.0.
+  # `./gradlew test`. API 21 and 22 exercise the pre-M KeyPairGeneratorSpec branch
+  # with the legacyApi21 flavor; 25 and 30 exercise Keystore1, and 35 is the first
+  # level on which Keystore2 enforces the MGF1 digest against the key's authorised
+  # set. Dropping any of these levels silently re-opens a regression: the MGF1 one
+  # shipped broken in v1.77.0, and the pre-M spec requires a serial number.
   encryption:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [25, 30, 35]
-    name: Instrumented tests (API ${{ matrix.api-level }})
+        include:
+          - api-level: 21
+            flavor: legacyApi21
+          - api-level: 22
+            flavor: legacyApi21
+          - api-level: 25
+            flavor: modern
+          - api-level: 30
+            flavor: modern
+          - api-level: 35
+            flavor: modern
+    name: Instrumented tests (${{ matrix.flavor }}, API ${{ matrix.api-level }})
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
@@ -61,9 +71,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            FLAVOR="${{ matrix.flavor }}"
+            ./gradlew :app:assemble${FLAVOR^}Debug :app:assemble${FLAVOR^}DebugAndroidTest
+            adb install -r "app/build/outputs/apk/${FLAVOR}/debug/app-${FLAVOR}-debug.apk"
+            adb install -r "app/build/outputs/apk/androidTest/${FLAVOR}/debug/app-${FLAVOR}-debug-androidTest.apk"
             adb shell am instrument -w me.capcom.smsgateway.test/androidx.test.runner.AndroidJUnitRunner | tee instrumented-output.txt
             if ! grep -qE "OK \([1-9][0-9]* tests?\)" instrumented-output.txt || grep -q "FAILURES!!!" instrumented-output.txt; then adb logcat -d > logcat.txt; exit 1; fi
 

@@ -9,11 +9,13 @@ jobs:
     strategy:
       matrix:
         build-type: [release, insecure]
-    name: Build ${{ matrix.build-type }}
+        flavor: [modern, legacyApi21]
+    name: Build ${{ matrix.flavor }}/${{ matrix.build-type }}
     uses: ./.github/workflows/build-apk.yml
     with:
       version-name: ${{ github.ref_name }}
       build-type: ${{ matrix.build-type }}
+      flavor: ${{ matrix.flavor }}
     secrets:
       google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
       signing-key-store-base64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
@@ -27,17 +29,27 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: release-artifacts
+          name: modern-release-artifacts
       - uses: actions/download-artifact@v4
         with:
-          name: insecure-artifacts
+          name: modern-insecure-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacyApi21-release-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacyApi21-insecure-artifacts
       - name: Create Github Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           prerelease: true
           files: |
-            ./apk/release/app-release.apk
-            ./bundle/release/app-release.aab
-            ./apk/insecure/app-insecure.apk
-            ./bundle/insecure/app-insecure.aab
+            ./apk/modern/release/app-release.apk
+            ./bundle/modern/release/app-release.aab
+            ./apk/modern/insecure/app-insecure.apk
+            ./bundle/modern/insecure/app-insecure.aab
+            ./apk/legacyApi21/release/app-legacyApi21-release.apk
+            ./bundle/legacyApi21/release/app-legacyApi21-release.aab
+            ./apk/legacyApi21/insecure/app-legacyApi21-insecure.apk
+            ./bundle/legacyApi21/insecure/app-legacyApi21-insecure.aab
