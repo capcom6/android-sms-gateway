@@ -7,6 +7,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.annotation.RequiresApi
+import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -104,6 +105,7 @@ class KeyStore(
             // use before device unlock). Default (omitted) = not required,
             // matching the intended setEncryptionRequired(false).
             .setSubject(X500Principal("CN=$alias"))
+            .setSerialNumber(BigInteger.valueOf(System.currentTimeMillis()))
             .setStartDate(Date())
             .setEndDate(Date(System.currentTimeMillis() + 25L * 365 * 24 * 60 * 60 * 1000))
             .build()
