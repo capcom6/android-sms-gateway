@@ -381,30 +381,7 @@ class ReceiverService : KoinComponent {
                     receiverSettings.mmsMaxInlineAttachmentBytes,
                 ) ?: continue
 
-                val messageId = if (receiverSettings.mmsGlobalMessageId) {
-                    message.globalId()
-                } else {
-                    message.localId()
-                }
-
-                val inboxMessage = InboxMessage.MMS(
-                    messageId = messageId,
-                    body = message.body,
-                    subject = message.subject,
-                    attachments = message.attachments.map {
-                        InboxMessage.MMS.Attachment(
-                            partId = it.partId,
-                            contentType = it.contentType,
-                            name = it.name,
-                            size = it.size,
-                            data = it.data,
-                            omitted = it.omitted,
-                        )
-                    },
-                    address = message.sender,
-                    date = message.date,
-                    subscriptionId = message.subscriptionId
-                )
+                val inboxMessage = message.toInboxMessage()
 
                 val inlineBytes = inboxMessage.attachments.sumOf { it.data?.length?.toLong() ?: 0L }
                 if (inlineBytes > inlineBudget) {

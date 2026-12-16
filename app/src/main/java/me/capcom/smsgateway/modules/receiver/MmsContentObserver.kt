@@ -9,7 +9,6 @@ import android.os.HandlerThread
 import androidx.core.content.ContextCompat
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
-import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -200,32 +199,9 @@ class MmsContentObserver : KoinComponent {
         message?.let { msg ->
             logOmittedParts(msg)
 
-            val messageId = if (receiverSettings.mmsGlobalMessageId) {
-                msg.globalId()
-            } else {
-                msg.localId()
-            }
-
             receiverSvc.process(
                 context,
-                InboxMessage.MMS(
-                    messageId,
-                    msg.body,
-                    msg.subject,
-                    msg.attachments.map {
-                        InboxMessage.MMS.Attachment(
-                            it.partId,
-                            it.contentType,
-                            it.name,
-                            it.size,
-                            it.data,
-                            it.omitted,
-                        )
-                    },
-                    msg.sender,
-                    msg.date,
-                    msg.subscriptionId
-                ),
+                msg.toInboxMessage(),
                 true,
             )
         }

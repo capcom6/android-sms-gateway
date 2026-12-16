@@ -1,8 +1,26 @@
 package me.capcom.smsgateway.modules.receiver
 
+import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import java.security.MessageDigest
 
-fun MmsContentReader.MmsMessage.localId(): String = id.toString()
+fun MmsContentReader.MmsMessage.toInboxMessage(): InboxMessage.MMS = InboxMessage.MMS(
+    messageId = globalId(),
+    body = body,
+    subject = subject,
+    attachments = attachments.map {
+        InboxMessage.MMS.Attachment(
+            partId = it.partId,
+            contentType = it.contentType,
+            name = it.name,
+            size = it.size,
+            data = it.data,
+            omitted = it.omitted,
+        )
+    },
+    address = sender,
+    date = date,
+    subscriptionId = subscriptionId,
+)
 
 fun MmsContentReader.MmsMessage.globalId(): String {
     val parts = attachments

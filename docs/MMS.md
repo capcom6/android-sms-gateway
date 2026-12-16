@@ -230,24 +230,16 @@ the gateway.
 
 ### Message ID and deduplication
 
-The `mms:downloaded` `messageId` has two formats, selected by
-*Settings → Inbox → Global MMS message ID* (or
-`PATCH /settings {"receiver":{"mms_global_message_id":true}}`, scope
-`settings:write`):
+The `mms:downloaded` `messageId` is `mms:` followed by the first
+16 bytes (128 bits, 32 lowercase hex digits) of the SHA-256 digest of the
+sender, receive timestamp, subject, body, sorted TO recipients, and sorted
+attachment metadata (content type, name, size). The resulting 36 characters
+fit the cloud inbox `ExtID` column and are used unchanged as the webhook
+`messageId`, the inbox row id and the attachment key. Provider-local values
+(`_id`, `partId`) and inline attachment bytes are excluded, so the ID does
+not depend on the handset and stays stable across retries and inbox exports.
 
-- **Enabled (default).** `mms:` followed by the first
-  16 bytes (128 bits, 32 lowercase hex digits) of the SHA-256 digest of the
-  sender, receive timestamp, subject, body, sorted TO recipients, and sorted
-  attachment metadata (content type, name, size). The resulting 36 characters
-  fit the cloud inbox `ExtID` column and are used unchanged as the webhook
-  `messageId`, the inbox row id and the attachment key. Provider-local values
-  (`_id`, `partId`) and inline attachment bytes are excluded, so the ID does
-  not depend on the handset and stays stable across retries and inbox exports.
-- **Disabled (opt-out).** The
-  device-local `content://mms` row `_id`. That counter restarts after a
-  handset replacement and can overlap with other devices on the same account.
-
-When **Enabled**, the digest covers sender, timestamp, subject, body,
+The digest covers sender, timestamp, subject, body,
 recipients, and attachment **metadata only** — not attachment bytes. Two
 distinct MMS with identical sender, sorted TO recipients, second-resolution
 timestamp, subject, body, and identical attachment type/name/size (but
@@ -256,14 +248,9 @@ the second message as already processed (`isMessageProcessed`), suppressing
 its inbox entry, `mms:downloaded`, and attachment storage. This is an
 accepted limitation; `messageId` is a hash, not a unique identity.
 
-Either way the same string is used throughout a downloaded MMS flow: the
+The same string is used throughout a downloaded MMS flow: the
 webhook `messageId`, the cloud upload id, the `id` returned by `GET /inbox`,
 and the key for attachment downloads.
-
-Global message IDs are enabled by default for every installation. Disabling
-the setting switches only messages received afterwards to the provider-local
-format; older messages keep the ID they were saved with and their attachments
-remain fetchable.
 
 **Deduplicate on the top-level `deviceId` plus `messageId`**, not on
 `messageId` alone. The content-derived ID removes cross-device collisions but
@@ -372,11 +359,6 @@ are reported back to the cloud identically to SMS.
 
 ## Limits and carrier behavior
 
-- **Global MMS message ID.** The `mms:downloaded` `messageId` is derived from
-  message content by default; to use the provider-local `_id` instead, disable
-  it in *Settings → Inbox* or through
-  `PATCH /settings {"receiver":{"mms_global_message_id":false}}`. See
-  [Message ID and deduplication](#message-id-and-deduplication).
 - **Inline attachment limit.** A received attachment is inlined (base64) into
   the `mms:downloaded` webhook payload and into cloud inbox uploads only when
   it is not larger than the *Max inline attachment size* setting — 1 MiB by
