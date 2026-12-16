@@ -77,8 +77,15 @@ android {
     }
 }
 
+// guava 32+ (jwks-rsa via ktor 2.3) declares the listenablefuture capability,
+// which conflicts with the empty 1.0 stub androidx.concurrent pulls in.
+// Guava ships the same classes, so the stub is safe to drop.
+configurations.all {
+    exclude group: 'com.google.guava', module: 'listenablefuture'
+}
+
 dependencies {
-    def ktor_version = "2.2.4"
+    def ktor_version = "2.3.13"
     def okhttp_version = "4.10.0"
     def room_version = "2.6.1"
     def coroutines_version = "1.6.1"
