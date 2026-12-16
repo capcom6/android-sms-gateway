@@ -10,6 +10,8 @@ jobs:
       matrix:
         build-type: [release, insecure]
     name: Build ${{ matrix.build-type }}
+    permissions:
+      contents: read
     uses: ./.github/workflows/build-apk.yml
     with:
       version-name: ${{ github.ref_name }}
@@ -24,6 +26,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     needs: [build]
+    permissions:
+      # action-gh-release creates the release and uploads the APKs and bundles
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
