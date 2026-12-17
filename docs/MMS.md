@@ -183,7 +183,7 @@ downloaded.
 {
   "event": "mms:received",
   "payload": {
-    "messageId": "mms:b1f6c2d9a84e7f0359c1d6b8e2a4f70c",
+    "messageId": "mms-header:a1b2c3d4e5f60718293a4b5c",
     "sender": "+15550009999",
     "recipient": "+15551234567",
     "simNumber": 1,
@@ -208,7 +208,7 @@ the gateway.
 {
   "event": "mms:downloaded",
   "payload": {
-    "messageId": "9f86d081884c7d659a2feaa0c55ad015a1b2",
+    "messageId": "mms:9f86d081884c7d659a2feaa0c55ad015a1b2",
     "sender": "+15550009999",
     "recipient": "+15551234567",
     "simNumber": 1,
@@ -309,7 +309,7 @@ Default response (attachments excluded):
 ```json
 [
   {
-    "id": "9f86d081884c7d659a2feaa0c55ad015a1b2",
+    "id": "mms:9f86d081884c7d659a2feaa0c55ad015a1b2",
     "type": "MMS_DOWNLOADED",
     "sender": "+15550009999",
     "recipient": "+15551234567",
@@ -326,7 +326,7 @@ Pass `?includeAttachments=true` to include attachment metadata:
 ```json
 [
   {
-    "id": "9f86d081884c7d659a2feaa0c55ad015a1b2",
+    "id": "mms:9f86d081884c7d659a2feaa0c55ad015a1b2",
     "type": "MMS_DOWNLOADED",
     "sender": "+15550009999",
     "recipient": "+15551234567",
@@ -419,9 +419,9 @@ are reported back to the cloud identically to SMS.
   `GET /inbox/<messageId>/attachments/<partId>` — and the app log screen
   holds a `MMS attachment exceeds the inline limit and was skipped` entry.
 - **MMS vanish in the consumer while webhook delivery shows success.** A
-  dedupe keyed on `messageId` alone can discard messages whose device-local
-  `_id` was reused after a handset swap. Enable *Global MMS message ID* and
-  key dedupe on `deviceId` + `messageId` — see
+  dedupe keyed on `messageId` alone can discard a distinct message whose
+  content hash collides, including one from another handset. Key dedupe on
+  `deviceId` + `messageId` — see
   [Message ID and deduplication](#message-id-and-deduplication).
 - **Inspecting the outgoing PDU for debugging.** With USB debugging
   enabled:
