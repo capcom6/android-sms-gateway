@@ -1,5 +1,6 @@
 package me.capcom.smsgateway.modules.receiver
 
+import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ import java.util.Date
 internal class MmsMessageIdTest {
     @Test
     fun sameContentProducesSameId() {
-        assertEquals(message().globalId(), message().globalId())
+        assertEquals(id(message()), id(message()))
     }
 
     @Test
@@ -21,7 +22,7 @@ internal class MmsMessageIdTest {
             attachments = listOf(part(2L, "text/plain", "note.txt"), part(1L, "image/jpeg", "photo.jpg")),
         )
 
-        assertEquals(first.globalId(), second.globalId())
+        assertEquals(id(first), id(second))
     }
 
     @Test
@@ -34,20 +35,20 @@ internal class MmsMessageIdTest {
             },
         )
 
-        assertEquals(original.globalId(), changed.globalId())
+        assertEquals(id(original), id(changed))
     }
 
     @Test
     fun contentChangesChangeId() {
-        val original = message().globalId()
+        val original = id(message())
 
-        assertNotEquals(original, message().copy(sender = "+15550008888").globalId())
-        assertNotEquals(original, message().copy(date = Date(2_000_000_000_000L)).globalId())
-        assertNotEquals(original, message().copy(subject = "Other").globalId())
-        assertNotEquals(original, message().copy(body = "Other").globalId())
+        assertNotEquals(original, id(message().copy(sender = "+15550008888")))
+        assertNotEquals(original, id(message().copy(date = Date(2_000_000_000_000L))))
+        assertNotEquals(original, id(message().copy(subject = "Other")))
+        assertNotEquals(original, id(message().copy(body = "Other")))
         assertNotEquals(
             original,
-            message().copy(attachments = listOf(part(3L, "image/png", "photo.png"))).globalId(),
+            id(message().copy(attachments = listOf(part(3L, "image/png", "photo.png")))),
         )
     }
 
@@ -56,7 +57,7 @@ internal class MmsMessageIdTest {
         val first = message().copy(sender = "a\n3:bbb", subject = "x")
         val second = message().copy(sender = "a", subject = "3:bbb\nx")
 
-        assertNotEquals(first.globalId(), second.globalId())
+        assertNotEquals(id(first), id(second))
     }
 
     @Test
@@ -64,8 +65,8 @@ internal class MmsMessageIdTest {
         val original = message()
 
         assertNotEquals(
-            original.globalId(),
-            original.copy(recipients = listOf("+15551234568")).globalId(),
+            id(original),
+            id(original.copy(recipients = listOf("+15551234568"))),
         )
     }
 
@@ -74,16 +75,101 @@ internal class MmsMessageIdTest {
         val first = message().copy(recipients = listOf("+15551234567", "+15551234568"))
         val second = message().copy(recipients = listOf("+15551234568", "+15551234567"))
 
-        assertEquals(first.globalId(), second.globalId())
+        assertEquals(id(first), id(second))
     }
 
     @Test
     fun idHasHexShape() {
-        val id = message().globalId()
+        val id = id(message())
 
-        assertEquals(32, id.length)
-        assertTrue(Regex("^[0-9a-f]{32}$").matches(id))
+        assertEquals(36, id.length)
+        assertTrue(Regex("^mms:[0-9a-f]{32}$").matches(id))
     }
+
+    @Test
+    fun carrierHeadersKeepIdStableWhenContentChanges() {
+        val first = message().copy(messageId = "<id1@example.com>", transactionId = "txn-1")
+        val later = first.copy(
+            body = "Hi! more text arrived after the observer accepted the row",
+            recipients = listOf("+15551234567", "+15551234568"),
+            attachments = first.attachments + part(4L, "image/png", "extra.png"),
+        )
+
+        assertEquals(id(first), id(later))
+        assertTrue(Regex("^mms:[0-9a-f]{24}$").matches(id(first)))
+    }
+
+    @Test
+    fun carrierMessageIdIsPreferredOverTransactionId() {
+        val a = message().copy(messageId = "<id1@example.com>", transactionId = "txn-1")
+        val b = message().copy(
+            messageId = "<id1@example.com>",
+            transactionId = "txn-2",
+            sender = "+15550000001",
+            body = "different content",
+        )
+        val transactionOnly = message().copy(messageId = null, transactionId = "txn-1")
+
+        assertEquals(id(a), id(b))
+        assertNotEquals(id(a), id(transactionOnly))
+    }
+
+    @Test
+    fun transactionIdFallbackKeepsIdStableWhenContentChanges() {
+        val first = message().copy(messageId = null, transactionId = "txn-9")
+        val later = first.copy(
+            body = "changed",
+            attachments = listOf(part(9L, "audio/amr")),
+        )
+
+        assertEquals(id(first), id(later))
+    }
+
+    @Test
+    fun receivedAndDownloadedShareKeyWhenCarrierMessageIdMatches() {
+        val received = InboxMessage.MmsHeaders(
+            messageId = "<id1@example.com>",
+            transactionId = "notify-txn",
+            subject = "Photos",
+            size = 1024,
+            contentClass = null,
+            address = "+15550009999",
+            date = Date(1_700_000_000_000L),
+            subscriptionId = 1,
+        )
+        val downloaded = id(
+            message().copy(messageId = "<id1@example.com>", transactionId = "retrieve-txn"),
+        )
+
+        assertEquals(received.id.removePrefix("mms-header:"), downloaded.removePrefix("mms:"))
+        assertTrue(received.id.startsWith("mms-header:"))
+    }
+
+    @Test
+    fun receivedIdFallsBackToTransactionIdWithoutCarrierMessageId() {
+        fun headers(messageId: String?) = InboxMessage.MmsHeaders(
+            messageId = messageId,
+            transactionId = "notify-txn",
+            subject = null,
+            size = 0,
+            contentClass = null,
+            address = "+15550009999",
+            date = Date(1_700_000_000_000L),
+            subscriptionId = null,
+        )
+
+        val a = headers(messageId = null)
+        val b = headers(messageId = null)
+
+        assertEquals(a.id, b.id)
+        assertEquals(
+            "mms-header:" + hashHex(encode("notify-txn"), 12),
+            a.id,
+        )
+    }
+
+    private fun id(message: MmsContentReader.MmsMessage): String =
+        message.toInboxMessage().id
 
     private fun message() = MmsContentReader.MmsMessage(
         id = 42L,

@@ -6,9 +6,9 @@ import me.capcom.smsgateway.modules.incoming.repositories.IncomingMessagesReposi
 import me.capcom.smsgateway.modules.mms.MmsAttachmentStorage
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.component.KoinComponent
@@ -29,9 +29,11 @@ class IncomingMessagesServiceTest : KoinComponent {
         val date = Date(1_234_567_890_123L)
         val message = InboxMessage.MMS(
             messageId = providerId,
+            transactionId = null,
             body = "hello",
             subject = null,
             attachments = emptyList(),
+            recipients = emptyList(),
             address = "+15550001111",
             date = date,
             subscriptionId = null,
@@ -39,7 +41,7 @@ class IncomingMessagesServiceTest : KoinComponent {
 
         val saved = service.save(message)
         try {
-            assertEquals("mms:$providerId", saved.id)
+            assertTrue(Regex("^mms:[0-9a-f]{24}$").matches(saved.id))
 
             storage.storeFromStream(
                 saved.id,
@@ -69,6 +71,7 @@ class IncomingMessagesServiceTest : KoinComponent {
         val date = Date(1_234_567_890_123L)
         val message = InboxMessage.MMS(
             messageId = providerId,
+            transactionId = null,
             body = "hello",
             subject = null,
             attachments = listOf(
@@ -80,6 +83,7 @@ class IncomingMessagesServiceTest : KoinComponent {
                     data = "AQIDBAU",
                 ),
             ),
+            recipients = emptyList(),
             address = "+15550001111",
             date = date,
             subscriptionId = null,

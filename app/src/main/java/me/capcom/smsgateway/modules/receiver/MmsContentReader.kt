@@ -23,6 +23,10 @@ object MmsContentReader {
         val subscriptionId: Int?,
         val textOmitted: Boolean = false,
         val recipients: List<String> = emptyList(),
+        /** Carrier `Message-ID` header (`m_id`), when the provider row carries one. */
+        val messageId: String? = null,
+        /** MMS `transaction-id` header (`tr_id`), when the provider row carries one. */
+        val transactionId: String? = null,
     )
 
     data class MmsAttachment(
@@ -60,7 +64,7 @@ object MmsContentReader {
 
         // 1. Message-level fields
         val mmsUri = Uri.parse("content://mms/$mmsId")
-        val projection = mutableListOf("sub", "date")
+        val projection = mutableListOf("sub", "date", "m_id", "tr_id")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             projection += "sub_id"
         }
@@ -73,14 +77,18 @@ object MmsContentReader {
 
         val subject: String?
         val date: Date
+        val messageId: String?
+        val transactionId: String?
         val subscriptionId: Int?
         mmsCursor.use { c ->
             if (!c.moveToFirst()) return null
             subject = recoverSubjectEncoding(c.getString(0))
             // MMS dates are in seconds, not milliseconds
             date = Date(c.getLong(1) * 1000)
+            messageId = c.getString(2)?.takeIf { it.isNotBlank() }
+            transactionId = c.getString(3)?.takeIf { it.isNotBlank() }
             subscriptionId = when {
-                projection.size > 2 -> c.getInt(2).takeIf { it >= 0 }
+                projection.size > 4 -> c.getInt(4).takeIf { it >= 0 }
                 else -> null
             }
         }
@@ -189,6 +197,8 @@ object MmsContentReader {
             subscriptionId = subscriptionId,
             textOmitted = textOmitted,
             recipients = recipients,
+            messageId = messageId,
+            transactionId = transactionId,
         )
     }
 

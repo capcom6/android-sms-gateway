@@ -230,33 +230,57 @@ the gateway.
 
 ### Message ID and deduplication
 
-The `mms:downloaded` `messageId` is `mms:` followed by the first
-16 bytes (128 bits, 32 lowercase hex digits) of the SHA-256 digest of the
-sender, receive timestamp, subject, body, sorted TO recipients, and sorted
-attachment metadata (content type, name, size). The resulting 36 characters
-fit the cloud inbox `ExtID` column and are used unchanged as the webhook
-`messageId`, the inbox row id and the attachment key. Provider-local values
-(`_id`, `partId`) and inline attachment bytes are excluded, so the ID does
-not depend on the handset and stays stable across retries and inbox exports.
+Both MMS events build their id from the same key chain, distinguished only
+by prefix:
 
-The digest covers sender, timestamp, subject, body,
+1. **Carrier `Message-ID`** — hashed when the MMS PDU carries it (the
+   originating MMSC's per-message identifier).
+2. **`transaction-id`** — hashed when the `Message-ID` is absent.
+3. **Content digest** — `mms:downloaded` only, when neither header is
+   present: the first 16 bytes (128 bits, 32 lowercase hex digits) of the
+   SHA-256 digest of the sender, receive timestamp, subject, body, sorted
+   TO recipients, and sorted attachment metadata (content type, name, size).
+
+| Event | Prefix | Key | Total length |
+|-------|--------|-----|--------------|
+| `mms:received` | `mms-header:` | 24 hex digits (12 bytes) | 35 characters |
+| `mms:downloaded` (carrier key) | `mms:` | 24 hex digits (12 bytes) | 28 characters |
+| `mms:downloaded` (content digest) | `mms:` | 32 hex digits (16 bytes) | 36 characters |
+
+All lengths fit the cloud inbox `ExtID` column, and the id is used unchanged
+as the webhook `messageId`, the inbox row id and the attachment key.
+
+**Pairing events:** when both the notification and the downloaded row carry
+the same carrier `Message-ID`, the hex part after the prefix is identical, so
+the `mms:received` and `mms:downloaded` events of one MMS can be paired by
+comparing the text after `mms-header:` / `mms:`. Pairing is best-effort: it
+is unavailable when either side falls back (the notification and retrieve
+`transaction-id`s differ, and the content digest has no counterpart in
+`mms:received`). Use `mms:downloaded` when the content is needed.
+
+The carrier headers are fixed provider columns, so a carrier-keyed id stays
+stable even when provider content (recipients, parts) completes after the
+message was first processed. The content digest does depend on message
+content: provider-local values (`_id`, `partId`) and inline attachment bytes
+are excluded, but the digest still covers sender, timestamp, subject, body,
 recipients, and attachment **metadata only** — not attachment bytes. Two
 distinct MMS with identical sender, sorted TO recipients, second-resolution
 timestamp, subject, body, and identical attachment type/name/size (but
-different file bytes) produce the **same** `messageId`; the app then treats
-the second message as already processed (`isMessageProcessed`), suppressing
-its inbox entry, `mms:downloaded`, and attachment storage. This is an
-accepted limitation; `messageId` is a hash, not a unique identity.
+different file bytes) produce the **same** content digest; the app then
+treats the second message as already processed (`isMessageProcessed`),
+suppressing its inbox entry, `mms:downloaded`, and attachment storage. This
+is an accepted limitation; `messageId` is a hash, not a unique identity.
+When neither carrier header is present, the content digest also re-derives
+on re-export of a partially populated provider row, which can create a
+duplicate inbox row — tracked on the project board.
 
 The same string is used throughout a downloaded MMS flow: the
 webhook `messageId`, the cloud upload id, the `id` returned by `GET /inbox`,
 and the key for attachment downloads.
 
 **Deduplicate on the top-level `deviceId` plus `messageId`**, not on
-`messageId` alone. The content-derived ID removes cross-device collisions but
-is a hash, not a globally assigned identity. `mms:received` and
-`mms:downloaded` still carry different IDs for the same message and cannot be
-paired by ID; use `mms:downloaded` when the content is needed.
+`messageId` alone. Carrier keys identify the same MMS across devices;
+content-derived keys are a hash, not a globally assigned identity.
 
 ### Fetching attachment bytes
 

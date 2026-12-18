@@ -2,6 +2,7 @@ package me.capcom.smsgateway.modules.receiver.data
 
 import me.capcom.smsgateway.modules.receiver.encode
 import me.capcom.smsgateway.modules.receiver.hashHex
+import me.capcom.smsgateway.modules.receiver.headerKey
 import java.util.Arrays
 import java.util.Date
 
@@ -51,7 +52,8 @@ sealed class InboxMessage(
         subscriptionId: Int?
     ) : InboxMessage(address, date, subscriptionId) {
         override val id: String
-            get() = "mms-header:" + hashHex(encode(messageId, transactionId), 12)
+            get() = "mms-header:" +
+                (headerKey(messageId, transactionId) ?: hashHex(encode(transactionId), 12))
 
         override fun equals(other: Any?): Boolean {
             return other is MmsHeaders && other.transactionId == this.transactionId
@@ -63,10 +65,15 @@ sealed class InboxMessage(
     }
 
     class MMS(
-        val messageId: String,
+        /** Carrier `Message-ID` header (`m_id`), when the PDU carries one. */
+        val messageId: String?,
+        /** MMS `transaction-id` header (`tr_id`), when the PDU carries one. */
+        val transactionId: String?,
         val body: String?,
         val subject: String?,
         val attachments: List<Attachment>,
+        /** TO recipients; sorted inside the content-digest fallback key. */
+        val recipients: List<String>,
         address: String,
         date: Date,
         subscriptionId: Int?
@@ -81,14 +88,44 @@ sealed class InboxMessage(
         )
 
         override val id: String
-            get() = "mms:" + messageId
+            get() = "mms:" + (headerKey(messageId, transactionId) ?: contentDigest())
 
         override fun equals(other: Any?): Boolean {
-            return other is MMS && other.messageId == this.messageId
+            return other is MMS && id == other.id
         }
 
         override fun hashCode(): Int {
-            return messageId.hashCode()
+            return id.hashCode()
+        }
+
+        /**
+         * Fallback key when neither carrier header is present: SHA-256 of the
+         * canonical encoding of sender, timestamp, subject, body, sorted TO
+         * recipients and sorted attachment metadata (content type, name, size).
+         */
+        private fun contentDigest(): String {
+            val parts = attachments
+                .asSequence()
+                .map { encode(it.contentType, it.name, it.size?.toString()) }
+                .sorted()
+                .joinToString("")
+
+            val recipientKey = recipients
+                .asSequence()
+                .map { encode(it) }
+                .sorted()
+                .joinToString("")
+
+            val canonical = encode(
+                address,
+                date.time.toString(),
+                subject,
+                body,
+                recipientKey,
+                parts,
+            )
+
+            return hashHex(canonical, 16)
         }
     }
 

@@ -413,6 +413,7 @@ class ReceiverService : KoinComponent {
     private fun InboxMessage.MMS.withoutInlineData(): InboxMessage.MMS {
         return InboxMessage.MMS(
             messageId = messageId,
+            transactionId = transactionId,
             body = body,
             subject = subject,
             attachments = attachments.map {
@@ -425,6 +426,7 @@ class ReceiverService : KoinComponent {
                     omitted = true,
                 )
             },
+            recipients = recipients,
             address = address,
             date = date,
             subscriptionId = subscriptionId,

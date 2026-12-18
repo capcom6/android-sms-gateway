@@ -68,7 +68,7 @@ class IncomingMessagesService(
         message.attachments.forEach { att ->
             when {
                 att.omitted || att.data != null ->
-                    persistAttachment(messageId, message.messageId, att)
+                    persistAttachment(messageId, message.messageId ?: message.id, att)
 
                 else -> Unit
             }
