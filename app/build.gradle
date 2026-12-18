@@ -172,8 +172,8 @@ dependencies {
     ksp("androidx.room:room-compiler:$room_version")
 
     // Import the Firebase BoM
-    implementation platform('com.google.firebase:firebase-bom:34.15.0')
-    implementation 'com.google.firebase:firebase-messaging'
+    playImplementation platform('com.google.firebase:firebase-bom:34.15.0')
+    playImplementation 'com.google.firebase:firebase-messaging'
 
     implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.22'
 
