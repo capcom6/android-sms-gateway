@@ -222,10 +222,25 @@ the gateway.
         "data": "<base64>"
       }
     ],
-    "receivedAt": "2026-04-20T17:31:14.000+00:00"
+    "receivedAt": "2026-04-20T17:31:14.000+00:00",
+    "recipients": ["+15551234567", "+15550007777"],
+    "threadId": "42"
   }
 }
 ```
+
+For a group MMS, `recipients` lists the other addresses of the message (its
+TO and CC), so a receiver can tell who else is in the conversation:
+
+- `recipients` is sorted and excludes the `sender`, but usually includes the device's own
+  number; filter it out against `recipient` if you need only the others. It
+  is an empty array for a one-to-one MMS whose provider row has no TO entry,
+  and holds whatever the carrier delivered, so it is not guaranteed complete.
+- `threadId` is the Android conversation id the message was filed under
+  (`content://mms` `thread_id`). It is stable for the same set of
+  participants on this device, so it can key a group conversation, but it is
+  device-local and changes if the handset or its message store is replaced.
+  `null` when the provider does not report one.
 
 ### Fetching attachment bytes
 
