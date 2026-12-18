@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Android 6.0 (API 23) or newer is required; Android 5.x is no longer supported. [05463de1]
 - Cloud push registration now uses Firebase installation IDs (FID); Firebase Messaging registration updates send `pushTokenType="fid"`. [05463de1]
 
+### Fixed
+- Cloud commands are no longer lost when the notification channel is pinned to SSE_ONLY — the FCM token stored on the server is cleared, so delivery switches to the SSE transport
+
 ## [v1.79.7] - 2026-12-10
 
 ### Changed

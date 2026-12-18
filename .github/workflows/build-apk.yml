@@ -74,7 +74,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.signing-key-password }}
           SIGNING_STORE_PASSWORD: ${{ secrets.signing-store-password }}
           TARGET: ${{ inputs.build-type }}
-        run: ./gradlew assemble${TARGET^}
+        run: ./gradlew assemblePlay${TARGET^}
 
       - name: Build ${{ inputs.build-type }} bundle
         env:
@@ -83,12 +83,23 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.signing-key-password }}
           SIGNING_STORE_PASSWORD: ${{ secrets.signing-store-password }}
           TARGET: ${{ inputs.build-type }}
-        run: ./gradlew bundle${TARGET^}
+        run: ./gradlew bundlePlay${TARGET^}
+
+      # AAB outputs keep the app-play-* name; restore the legacy filename so
+      # release automation is unaffected by the flavor split.
+      - name: Restore the legacy bundle filename
+        env:
+          TARGET: ${{ inputs.build-type }}
+        run: |
+          cd app/build/outputs/bundle/play${TARGET^}
+          mv app-play-*.aab app-${TARGET}.aab
       #3
       - name: Upload ${{ inputs.build-type }} Build to Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.build-type }}-artifacts
           path: |
-            app/build/outputs/apk/${{ inputs.build-type }}/
-            app/build/outputs/bundle/${{ inputs.build-type }}/
+            app/build/outputs/apk/play/${{ inputs.build-type }}/
+            # AABs go to outputs/bundle/<variant>/ (playRelease, playInsecure),
+            # not bundle/<flavor>/<buildType>/ like APKs.
+            app/build/outputs/bundle/play${{ inputs.build-type == 'release' && 'Release' || 'Insecure' }}/
