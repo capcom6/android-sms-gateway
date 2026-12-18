@@ -43,7 +43,19 @@ enum class WebHookEvent(val value: String) {
     AppStarted("app:started"),
 
     @SerializedName("sms:cancelled")
-    SmsCancelled("sms:cancelled");
+    SmsCancelled("sms:cancelled"),
+
+    @SerializedName("message:sent")
+    MessageSent("message:sent"),
+
+    @SerializedName("message:delivered")
+    MessageDelivered("message:delivered"),
+
+    @SerializedName("message:failed")
+    MessageFailed("message:failed"),
+
+    @SerializedName("message:cancelled")
+    MessageCancelled("message:cancelled");
 
     fun batchEvent(): WebHookEvent = when (this) {
         SmsReceived -> SmsBatchReceived
