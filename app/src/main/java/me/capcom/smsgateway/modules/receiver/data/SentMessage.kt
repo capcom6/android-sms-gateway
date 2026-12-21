@@ -10,3 +10,9 @@ class SentMessage(
     val subscriptionId: Int?,
     val creator: String?,
 )
+
+/**
+ * Webhook id for a device-sent row: the raw row id and timestamp, so a row
+ * that reuses a deleted row's `_id` still gets a different id.
+ */
+internal fun deviceSentMessageId(id: Long, date: Date): String = "$id:${date.time}"

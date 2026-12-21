@@ -15,6 +15,7 @@ import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import me.capcom.smsgateway.modules.receiver.data.SentMessage
+import me.capcom.smsgateway.modules.receiver.data.deviceSentMessageId
 import me.capcom.smsgateway.modules.webhooks.WebHooksService
 import me.capcom.smsgateway.modules.webhooks.domain.WebHookEvent
 import me.capcom.smsgateway.modules.webhooks.payload.MessageDeviceSentPayload
@@ -144,7 +145,7 @@ class ReceiverService : KoinComponent {
             context,
             WebHookEvent.MessageDeviceSent,
             MessageDeviceSentPayload(
-                messageId = (message.id to message.date).hashCode().toUInt().toString(16),
+                messageId = deviceSentMessageId(message.id, message.date),
                 sender = simSlotIndex?.let { SubscriptionsHelper.getPhoneNumber(context, it) },
                 recipient = message.address,
                 simNumber = simSlotIndex?.let { it + 1 },
