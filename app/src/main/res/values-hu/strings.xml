@@ -190,4 +190,15 @@
     <string name="device_unregistered">Az eszköz regisztrációja törölve</string>
     <string name="unregister_device">Eszköz regisztrációjának törlése</string>
     <string name="confirm_unregister_device">Biztosan törli az eszköz regisztrációját? A felhő-szerver használatához újra regisztrálni vagy bejelentkezni kell.</string>
+    <string name="state_pending">Függőben</string>
+    <string name="state_cancelled">Megszakítva</string>
+    <string name="state_processed">Feldolgozva</string>
+    <string name="state_sent">Elküldve</string>
+    <string name="state_delivered">Kézbesítve</string>
+    <string name="state_failed">Sikertelen</string>
+    <string name="webhook_status_pending">Függőben</string>
+    <string name="webhook_status_processing">Feldolgozás alatt</string>
+    <string name="webhook_status_completed">Befejezve</string>
+    <string name="webhook_status_failed">Sikertelen</string>
+    <string name="webhook_status_permanently_failed">Véglegesen sikertelen</string>
 </resources>
