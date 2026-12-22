@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import me.capcom.smsgateway.data.entities.MessageRecipient
 import me.capcom.smsgateway.databinding.ItemMessageBinding
 import me.capcom.smsgateway.ui.styles.color
+import me.capcom.smsgateway.ui.styles.labelRes
 
 class MessageRecipientsAdapter :
     ListAdapter<MessageRecipient, MessageRecipientsAdapter.RecipientViewHolder>(
@@ -30,7 +31,7 @@ class MessageRecipientsAdapter :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(recipient: MessageRecipient) {
             binding.textViewId.text = recipient.phoneNumber
-            binding.textViewState.text = recipient.state.name
+            binding.textViewState.setText(recipient.state.labelRes)
             binding.textViewDate.text = recipient.error
             binding.imageViewState.setColorFilter(recipient.state.color)
         }
