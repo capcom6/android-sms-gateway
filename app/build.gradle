@@ -22,8 +22,8 @@ android {
         applicationId "me.capcom.smsgateway"
         minSdk 23
         targetSdk 33
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 1651
+        versionName "1.80.1-dev"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
