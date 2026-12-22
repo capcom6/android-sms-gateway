@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import me.capcom.smsgateway.data.entities.Message
 import me.capcom.smsgateway.databinding.ItemMessageBinding
 import me.capcom.smsgateway.ui.styles.color
+import me.capcom.smsgateway.ui.styles.labelRes
 import java.text.DateFormat
 import java.util.Date
 
@@ -36,7 +37,7 @@ class MessagesAdapter(
             binding.textViewId.text = message.id
             binding.textViewDate.text =
                 DateFormat.getDateTimeInstance().format(Date(message.createdAt))
-            binding.textViewState.text = message.state.name
+            binding.textViewState.setText(message.state.labelRes)
             binding.imageViewState.setColorFilter(message.state.color)
         }
 
