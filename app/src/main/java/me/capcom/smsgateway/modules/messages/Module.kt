@@ -17,6 +17,7 @@ val messagesModule = module {
     singleOf(::MessagesService)
     singleOf(::MessageStateService)
     single { SimSelector(get(), get()) }
+    single { SimLimiter(get(), get()) }
     single { PhoneNormalizer(get(), get()) }
     singleOf(::TextSendProvider)
     singleOf(::DataSendProvider)

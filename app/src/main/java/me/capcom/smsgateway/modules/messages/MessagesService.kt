@@ -26,6 +26,7 @@ import me.capcom.smsgateway.modules.messages.data.SendRequest
 import me.capcom.smsgateway.modules.messages.data.StoredSendRequest
 import me.capcom.smsgateway.modules.messages.exceptions.ConflictException
 import me.capcom.smsgateway.modules.messages.providers.SendMessageProviderFactory
+import me.capcom.smsgateway.modules.messages.providers.SimSelector
 import me.capcom.smsgateway.modules.messages.workers.LogTruncateWorker
 import me.capcom.smsgateway.modules.messages.workers.SendMessagesWorker
 import me.capcom.smsgateway.modules.mms.MmsSender
@@ -41,6 +42,8 @@ class MessagesService(
     private val machine: MessageStateService,
     private val logsService: LogsService,
     private val sendProviderFactory: SendMessageProviderFactory,
+    private val simSelector: SimSelector,
+    private val simLimiter: SimLimiter,
 ) {
     /**
      * Serializes the worker (KEEP/REPLACE) decisions made from the DB snapshot
@@ -111,6 +114,7 @@ class MessagesService(
             } catch (_: android.database.sqlite.SQLiteConstraintException) {
                 throw ConflictException()
             }
+            simLimiter.wakeUp()
 
             val workHoursStart = if (priority < Message.PRIORITY_EXPEDITED) {
                 settings.nextWorkHoursStart()
@@ -338,8 +342,14 @@ class MessagesService(
     internal suspend fun sendPendingMessages() {
         try {
             var previousPriority = Message.PRIORITY_MIN
+            val previousPriorities = mutableMapOf<Int, Byte>()
 
             while (true) {
+                if (settings.limitScope == MessagesSettings.LimitScope.Sim) {
+                    if (!sendNextPerSim(previousPriorities)) return
+                    continue
+                }
+
                 val message = messages.getPending(settings.processingOrder) ?: return
                 delay(1L)
 
@@ -390,6 +400,94 @@ class MessagesService(
                 }
             }
         }
+    }
+
+    /**
+     * Sends the next message whose SIM is ready, or waits for it. A busy SIM
+     * doesn't hold messages of the other ones.
+     *
+     * @param previousPriorities priority of the last sent message per SIM
+     * @return `false` if there is nothing left to send
+     */
+    private suspend fun sendNextPerSim(previousPriorities: MutableMap<Int, Byte>): Boolean {
+        val order = settings.processingOrder
+        val lastWakeUp = simLimiter.lastWakeUp
+        val defaultSim = simSelector.defaultSimNumber()
+        val busySims = simLimiter.busySims()
+
+        // an expedited message doesn't wait for its SIM if the previous one had lower priority
+        fun bypassesLimits(simNumber: Int, priority: Byte) = priority >= Message.PRIORITY_EXPEDITED
+                && (previousPriorities[simNumber] ?: Message.PRIORITY_MIN) < priority
+
+        // the first message of a SIM has its highest priority, so if it has to wait, the rest do too
+        val waitingSims = mutableSetOf<Int>()
+        var message = messages.getPending(order, waitingSims, defaultSim)
+        while (message != null) {
+            val simNumber = message.params.simNumber ?: defaultSim
+            val priority = message.params.priority ?: Message.PRIORITY_DEFAULT
+            if (simNumber !in busySims || bypassesLimits(simNumber, priority)) break
+            waitingSims += simNumber
+            message = messages.getPending(order, waitingSims, defaultSim)
+        }
+
+        if (message == null) {
+            simLimiter.awaitReady(busySims, lastWakeUp)
+            // a message enqueued after the last check doesn't start another worker
+            return messages.getPending(order) != null || simLimiter.lastWakeUp != lastWakeUp
+        }
+        delay(1L)
+
+        if (message.params.simNumber == null) {
+            val simSlot = try {
+                simSelector.select(message.id, message.params)
+            } catch (_: Exception) {
+                null    // the send fails with the same error and marks the message as failed
+            }
+            if (simSlot != null) {
+                messages.assignSim(message.message.id, simSlot + 1)
+                return true
+            }
+        }
+
+        val simNumber = message.params.simNumber ?: defaultSim
+        val priority = message.params.priority ?: Message.PRIORITY_DEFAULT
+
+        // skip work hours for expedited messages
+        if (priority < Message.PRIORITY_EXPEDITED && applyWorkHoursLimit()) {
+            // the due expedited message was not selected because its SIM is busy
+            simLimiter.awaitReady(busySims, lastWakeUp)
+            return true
+        }
+
+        sendMutex.withLock {
+            withContext(NonCancellable) {
+                val bypassLimits = bypassesLimits(simNumber, priority)
+
+                if (message.params.simNumber == null
+                    && simSelector.defaultSimNumber() != simNumber
+                ) {
+                    // the OS default was changed while waiting for the slot
+                    return@withContext
+                }
+                if (!bypassLimits && !simLimiter.tryAcquire(simNumber, defaultSim)) {
+                    return@withContext
+                }
+
+                if (message.params.simNumber == null && simNumber != SimSelector.UNKNOWN_SIM) {
+                    // the OS default may change later, the limit must count the SIM used now
+                    messages.assignSim(message.message.id, simNumber)
+                }
+
+                if (sendMessage(message)) {
+                    previousPriorities[simNumber] = priority
+                    if (!bypassLimits) {
+                        simLimiter.onSent(simNumber)
+                    }
+                }
+            }
+        }
+
+        return true
     }
 
     private suspend fun applyLimit() {

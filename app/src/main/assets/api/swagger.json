@@ -948,6 +948,17 @@
           "PerDay"
         ]
       },
+      "smsgateway.LimitScope": {
+        "enum": [
+          "Device",
+          "Sim"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "Device",
+          "Sim"
+        ]
+      },
       "smsgateway.LogEntry": {
         "properties": {
           "context": {
@@ -1418,6 +1429,14 @@
               }
             ],
             "description": "LimitPeriod defines the period for message sending limits.\nValid values are \"Disabled\", \"PerMinute\", \"Per30Minutes\", \"PerHour\", or \"PerDay\"."
+          },
+          "limit_scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/smsgateway.LimitScope"
+              }
+            ],
+            "description": "LimitScope defines what the send interval and the limit apply to.\nValid values are \"Device\" or \"Sim\"."
           },
           "limit_value": {
             "description": "LimitValue is the maximum number of messages allowed per limit period.\nMust be at least 1 when provided.",

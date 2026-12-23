@@ -43,6 +43,7 @@
     <string name="invalid_url">Неверный URL</string>
     <string name="is_not_a_valid_port_must_be_between_1024_and_65535">%1$s не является допустимым
         портом. Должен быть между 1024 и 65535</string>
+    <string name="limit_scope_title">Применять задержки и ограничения к</string>
     <string name="limits">Ограничения</string>
     <string name="list_of_last_50_log_entries">Список последних 50 записей лога</string>
     <string name="listening_to_the_server_events">Прослушивание событий сервера…</string>

@@ -68,6 +68,18 @@ class SimSelectorTest {
     }
 
     @Test
+    fun defaultSimNumberIsKnownOnlyForOsDefault() {
+        fun defaultSim(mode: MessagesSettings.SimSelectionMode, slot: Int?) =
+            SimSelector(fakeContext(), fakeMessagesSettings(mode), { slot }) { setOf(0, 1) }
+                .defaultSimNumber()
+
+        assertEquals(2, defaultSim(MessagesSettings.SimSelectionMode.OSDefault, 1))
+        assertEquals(0, defaultSim(MessagesSettings.SimSelectionMode.OSDefault, null))
+        assertEquals(0, defaultSim(MessagesSettings.SimSelectionMode.RoundRobin, 1))
+        assertEquals(0, defaultSim(MessagesSettings.SimSelectionMode.Random, 1))
+    }
+
+    @Test
     fun randomStaysWithinSlots() {
         val selector = selector(MessagesSettings.SimSelectionMode.Random, setOf(0, 1, 2))
 

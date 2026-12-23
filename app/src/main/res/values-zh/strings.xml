@@ -38,6 +38,7 @@
     <string name="interval_seconds">间隔（秒）</string>
     <string name="invalid_url">无效的 URL</string>
     <string name="is_not_a_valid_port_must_be_between_1024_and_65535">%1$s 不是有效端口。必须在 1024-65535 之间</string>
+    <string name="limit_scope_title">延迟和限制的应用范围</string>
     <string name="limits">限制</string>
     <string name="list_of_last_50_log_entries">最近 50 条日志记录</string>
     <string name="listening_to_the_server_events">正在监听服务器事件…</string>

@@ -14,6 +14,7 @@ import me.capcom.smsgateway.domain.ProcessingState
 import me.capcom.smsgateway.modules.messages.data.SendParams
 import me.capcom.smsgateway.modules.messages.data.SendRequest
 import me.capcom.smsgateway.modules.messages.data.StoredSendRequest
+import me.capcom.smsgateway.modules.messages.providers.SimSelector
 import java.util.Date
 
 class MessagesRepository(
@@ -64,12 +65,22 @@ class MessagesRepository(
         return message
     }
 
-    suspend fun getPending(order: MessagesSettings.ProcessingOrder): StoredSendRequest? {
+    fun assignSim(id: String, simNumber: Int) = dao.assignSim(id, simNumber)
+
+    /**
+     * @param busySims SIM numbers whose messages must be skipped
+     * @param defaultSim SIM number of the messages without an explicit one
+     */
+    suspend fun getPending(
+        order: MessagesSettings.ProcessingOrder,
+        busySims: Set<Int> = emptySet(),
+        defaultSim: Int = SimSelector.UNKNOWN_SIM,
+    ): StoredSendRequest? {
         while (true) {
             val now = Date()
             val message = when (order) {
-                MessagesSettings.ProcessingOrder.LIFO -> dao.getPendingLifo(now)
-                MessagesSettings.ProcessingOrder.FIFO -> dao.getPendingFifo(now)
+                MessagesSettings.ProcessingOrder.LIFO -> dao.getPendingLifo(now, busySims, defaultSim)
+                MessagesSettings.ProcessingOrder.FIFO -> dao.getPendingFifo(now, busySims, defaultSim)
             } ?: return null
 
             if (message.state != ProcessingState.Pending) {
