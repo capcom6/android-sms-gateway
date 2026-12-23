@@ -1,0 +1,1 @@
+Turn your Android phone into an SMS gateway with API, webhooks and encryption
