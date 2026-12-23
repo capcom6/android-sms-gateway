@@ -3,9 +3,6 @@ name: Build APK
 on:
   workflow_call:
     inputs:
-      version-name:
-        required: true
-        type: string
       build-type:
         required: true
         type: string
@@ -47,14 +44,17 @@ jobs:
       - name: Setup Google Services
         run: echo ${{ secrets.google-services-json }} | base64 --decode > ./app/google-services.json
 
-      - name: Set App Version
-        run: |
-          export VERSION_NAME='${{ inputs.version-name }}'
-          sed -i "s/versionName.*/versionName \"${VERSION_NAME#v}\"/" app/build.gradle
-          sed -i "s/versionCode.*/versionCode $(( ($(date +%s) - $(date -d "2022-06-15" +%s)) / 86400 ))/" app/build.gradle
-
       - name: Test
         run: ./gradlew test
+
+      # F-Droid builds its own APK; this is a smoke build only (no artifact
+      # upload). fdroid needs no google-services/keystore at gradle level
+      # (file-exists guards in app/build.gradle). Gated to run once per
+      # workflow invocation: pr-build/release-build call this workflow twice
+      # via matrix (release+insecure), so unconditional would build it twice.
+      - name: Smoke build fdroid
+        if: inputs.build-type == 'release'
+        run: ./gradlew assembleFdroidRelease
 
       #1
       - name: Decode Keystore

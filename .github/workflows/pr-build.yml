@@ -12,7 +12,6 @@ jobs:
     if: github.event.pull_request.draft == false
     uses: ./.github/workflows/build-apk.yml
     with:
-      version-name: ${{ github.sha }}
       build-type: ${{ matrix.build-type }}
     secrets:
       google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
