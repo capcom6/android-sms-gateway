@@ -52,6 +52,7 @@
     <string name="invalid_url">Invalid URL</string>
     <string name="is_not_a_valid_port_must_be_between_1024_and_65535">%1$s is not a valid port. Must
         be between 1024 and 65535.</string>
+    <string name="limit_scope_title">Apply delays and limits to</string>
     <string name="limits">Limits</string>
     <string name="list_of_last_50_log_entries">List of last 50 log entries</string>
     <string name="listening_to_the_server_events">Listening to server events…</string>

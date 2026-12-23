@@ -26,6 +26,10 @@ class MessagesSettings(
         LIFO, FIFO
     }
 
+    enum class LimitScope {
+        Device, Sim
+    }
+
     private var version: Int
         get() = storage.get<Int>(VERSION) ?: 0
         set(value) = storage.set(VERSION, value)
@@ -51,6 +55,12 @@ class MessagesSettings(
         get() = storage.get<Period>(LIMIT_PERIOD) ?: Period.Disabled
     val limitValue: Int
         get() = storage.get(LIMIT_VALUE) ?: 0
+
+    /**
+     * What the send interval and the limit apply to
+     */
+    val limitScope: LimitScope
+        get() = storage.get<LimitScope>(LIMIT_SCOPE) ?: LimitScope.Device
 
     val simSelectionMode: SimSelectionMode
         get() = storage.get<SimSelectionMode>(SIM_SELECTION_MODE) ?: SimSelectionMode.OSDefault
@@ -158,6 +168,7 @@ class MessagesSettings(
 
         private const val LIMIT_PERIOD = "limit_period"
         private const val LIMIT_VALUE = "limit_value"
+        private const val LIMIT_SCOPE = "limit_scope"
 
         private const val SIM_SELECTION_MODE = "sim_selection_mode"
 
@@ -176,6 +187,7 @@ class MessagesSettings(
             SEND_INTERVAL_MAX to sendIntervalMax,
             LIMIT_PERIOD to limitPeriod.name,
             LIMIT_VALUE to limitValue,
+            LIMIT_SCOPE to limitScope.name,
             SIM_SELECTION_MODE to simSelectionMode.name,
             LOG_LIFETIME_DAYS to logLifetimeDays,
             PROCESSING_ORDER to processingOrder.name,
@@ -233,6 +245,16 @@ class MessagesSettings(
                     val changed = this.limitValue != (limitValue ?: 0)
 
                     storage.set(key, limitValue?.toString())
+
+                    changed
+                }
+
+                LIMIT_SCOPE -> {
+                    val newValue = value?.let { LimitScope.valueOf(it.toString()) }
+                        ?: LimitScope.Device
+                    val changed = this.limitScope != newValue
+
+                    storage.set(key, newValue.name)
 
                     changed
                 }

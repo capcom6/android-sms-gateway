@@ -58,6 +58,14 @@
             android:key="messages.limit_value"
             app:title="@string/messages_count"
             app:useSimpleSummaryProvider="true" />
+        <DropDownPreference
+            android:defaultValue="Device"
+            android:entries="@array/limit_scopes_titles"
+            android:entryValues="@array/limit_scopes_values"
+            android:icon="@drawable/ic_sim_selection"
+            android:key="messages.limit_scope"
+            app:title="@string/limit_scope_title"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/working_hours">

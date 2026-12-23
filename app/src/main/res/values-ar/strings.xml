@@ -42,6 +42,7 @@
     <string name="invalid_url">رابط غير صحيح</string>
     <string name="is_not_a_valid_port_must_be_between_1024_and_65535">%1$s ليس منفذًا صالحًا. يجب أن
         يكون بين 1024 و 65535.</string>
+    <string name="limit_scope_title">تطبيق التأخيرات والحدود على</string>
     <string name="limits">الحدود</string>
     <string name="list_of_last_50_log_entries">قائمة آخر 50 إدخال سجل</string>
     <string name="listening_to_the_server_events">الاستماع لأحداث الخادم…</string>

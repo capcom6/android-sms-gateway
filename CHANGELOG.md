@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The send delays and the limit can be applied to each SIM separately via the `limit_scope` setting (`Device` by default, or `Sim`). A SIM that waits for its delay or limit no longer holds messages of the other one.
 - New `message:sent`, `message:delivered`, `message:failed`, and `message:cancelled` webhook events for outgoing messages — use these names for new webhook registrations [2a8ae372]
 
 ## [v1.80.3] - 2026-12-22
