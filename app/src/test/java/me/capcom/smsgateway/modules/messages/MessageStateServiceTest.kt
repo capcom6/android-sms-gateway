@@ -58,7 +58,9 @@ internal open class FakeMessagesDao : MessagesDao {
         simNumber: Int? = null,
         partsCount: Int? = null,
         source: EntitySource = EntitySource.Local,
-        processedAt: Long? = null
+        processedAt: Long? = null,
+        priority: Byte = 0,
+        createdAt: Long = 1_000L
     ) {
         messages[id] = Message(
             id = id,
@@ -68,7 +70,7 @@ internal open class FakeMessagesDao : MessagesDao {
             scheduleAt = null,
             isEncrypted = false,
             skipPhoneValidation = false,
-            priority = 0,
+            priority = priority,
             source = source,
             type = MessageType.Text,
             // stored content must be JSON (entity serializes MessageContent)
@@ -76,7 +78,7 @@ internal open class FakeMessagesDao : MessagesDao {
                 .toJson(MessageContent.Text("test message")),
             state = messageState,
             partsCount = partsCount,
-            createdAt = 1_000L,
+            createdAt = createdAt,
             processedAt = processedAt
         )
         seedRecipients.forEach { (phone, state) ->
@@ -95,11 +97,28 @@ internal open class FakeMessagesDao : MessagesDao {
     override fun get(id: String): MessageWithRecipients? {
         val message = messages[id] ?: return null
         val messageRecipients = recipients.values.filter { it.messageId == id }
-        return MessageWithRecipients(message = message, recipients = messageRecipients)
+        return MessageWithRecipients(
+            message = message,
+            recipients = messageRecipients,
+            rowId = messages.keys.indexOf(id) + 1L
+        )
     }
 
-    override fun countProcessedFrom(timestamp: Long): MessagesStats {
-        val processed = messages.values.filter { message ->
+    override fun countProcessedFrom(timestamp: Long): MessagesStats =
+        countProcessed(timestamp, messages.values)
+
+    override fun countProcessedFromSim(
+        timestamp: Long,
+        simNumber: Int,
+        defaultSim: Int
+    ): MessagesStats =
+        countProcessed(
+            timestamp,
+            messages.values.filter { (it.simNumber ?: defaultSim) == simNumber }
+        )
+
+    private fun countProcessed(timestamp: Long, from: Collection<Message>): MessagesStats {
+        val processed = from.filter { message ->
             val processedAt = message.processedAt
             processedAt != null &&
                     processedAt >= timestamp &&
@@ -125,6 +144,31 @@ internal open class FakeMessagesDao : MessagesDao {
             lastTimestamp = failed.mapNotNull { it.processedAt }.maxOrNull() ?: 0L
         )
     }
+    //#endregion
+
+    //#region Pending selection
+    override fun getPendingFifo(
+        now: Date,
+        busySims: Set<Int>,
+        defaultSim: Int
+    ): MessageWithRecipients? = pending(now, busySims, defaultSim)
+        .sortedWith(compareByDescending<Message> { it.priority }.thenBy { it.createdAt })
+        .firstOrNull()?.let { get(it.id) }
+
+    override fun getPendingLifo(
+        now: Date,
+        busySims: Set<Int>,
+        defaultSim: Int
+    ): MessageWithRecipients? = pending(now, busySims, defaultSim)
+        .sortedWith(compareByDescending<Message> { it.priority }.thenByDescending { it.createdAt })
+        .firstOrNull()?.let { get(it.id) }
+
+    private fun pending(now: Date, busySims: Set<Int>, defaultSim: Int) =
+        messages.values.filter { message ->
+            message.state == ProcessingState.Pending &&
+                    message.scheduleAt?.after(now) != true &&
+                    (message.simNumber ?: defaultSim) !in busySims
+        }
     //#endregion
 
     //#region Underscored SQL primitives (guards mirror Room SQL)
@@ -198,6 +242,12 @@ internal open class FakeMessagesDao : MessagesDao {
         messages[id] = current.copy(simNumber = simNumber)
     }
 
+    override fun assignSim(id: String, simNumber: Int) {
+        val current = messages[id] ?: return
+        if (current.state != ProcessingState.Pending || current.simNumber != null) return
+        messages[id] = current.copy(simNumber = simNumber)
+    }
+
     override fun updatePartsCount(id: String, partsCount: Int) {
         val current = messages[id] ?: return
         messages[id] = current.copy(partsCount = partsCount)
@@ -216,12 +266,6 @@ internal open class FakeMessagesDao : MessagesDao {
         throw UnsupportedOperationException("not used")
 
     override fun selectLastFiltered(limit: Int, state: String?): androidx.lifecycle.LiveData<List<Message>> =
-        throw UnsupportedOperationException("not used")
-
-    override fun getPendingFifo(now: Date): MessageWithRecipients? =
-        throw UnsupportedOperationException("not used")
-
-    override fun getPendingLifo(now: Date): MessageWithRecipients? =
         throw UnsupportedOperationException("not used")
 
     override fun nextScheduledTime(): Long? = null

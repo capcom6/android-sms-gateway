@@ -56,7 +56,7 @@ internal class MessagesServiceSendRaceTest {
         val firstRecheckEntered: CountDownLatch get() = firstRecheck
 
         /** Mirrors `WHERE state = 'Pending' AND (scheduleAt IS NULL OR scheduleAt <= :now)`; counts fetches of a row. */
-        override fun getPendingLifo(now: Date): MessageWithRecipients? {
+        override fun getPendingLifo(now: Date, busySims: Set<Int>, defaultSim: Int): MessageWithRecipients? {
             val message = messages.values.firstOrNull { candidate ->
                 val scheduleAt = candidate.scheduleAt
                 candidate.state == ProcessingState.Pending &&
