@@ -10,6 +10,8 @@ jobs:
         build-type: [release, insecure]
     name: Build ${{ matrix.build-type }}
     if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
     uses: ./.github/workflows/build-apk.yml
     with:
       version-name: ${{ github.sha }}
@@ -25,6 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false
     needs: [build]
+    permissions:
+      contents: read
+      # find-comment and create-or-update-comment, the artifact links comment
+      issues: write
+      pull-requests: write
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v4
