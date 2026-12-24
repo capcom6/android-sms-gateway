@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import me.capcom.smsgateway.databinding.FragmentMessageDetailsBinding
 import me.capcom.smsgateway.modules.messages.vm.MessageDetailsViewModel
 import me.capcom.smsgateway.ui.adapters.MessageRecipientsAdapter
+import me.capcom.smsgateway.ui.styles.labelRes
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MessageDetailsFragment : Fragment() {
@@ -41,7 +42,7 @@ class MessageDetailsFragment : Fragment() {
         viewModel.message.observe(viewLifecycleOwner) {
             binding.textMessageId.text = it.message.id
             binding.textMessage.text = it.message.content.toString()
-            binding.textMessageState.text = it.state.name
+            binding.textMessageState.setText(it.state.labelRes)
             recipientsAdapter.submitList(it.recipients)
         }
         viewModel.get(id)

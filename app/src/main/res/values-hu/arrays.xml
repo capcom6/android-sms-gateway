@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="limit_periods_titles">
+        <item>letiltva</item>
+        <item>perc</item>
+        <item>30 perc</item>
+        <item>óra</item>
+        <item>nap</item>
+    </string-array>
+    <string-array name="sim_selection_modes_titles">
+        <item>Rendszer alapértelmezése</item>
+        <item>Körforgó</item>
+        <item>Véletlenszerű</item>
+    </string-array>
+    <string-array name="processing_order_titles">
+        <item>LIFO (újabb üzenetek előre)</item>
+        <item>FIFO (régebbi üzenetek előre)</item>
+    </string-array>
+    <string-array name="notification_channels_titles">
+        <item>Automatikus</item>
+        <item>Csak SSE</item>
+    </string-array>
+    <string-array name="rotation_intervals_titles">
+        <item>@string/disabled</item>
+        <item>30 nap</item>
+        <item>60 nap</item>
+        <item>90 nap</item>
+    </string-array>
+</resources>

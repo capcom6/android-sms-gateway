@@ -16,6 +16,7 @@ import me.capcom.smsgateway.databinding.FragmentWebhookQueueDetailBinding
 import me.capcom.smsgateway.modules.webhooks.WebhookPayloadStorage
 import me.capcom.smsgateway.modules.webhooks.db.WebhookQueueDao
 import me.capcom.smsgateway.modules.webhooks.db.WebhookQueueEntity
+import me.capcom.smsgateway.ui.styles.labelRes
 import org.koin.android.ext.android.inject
 import java.text.DateFormat
 import java.util.Date
@@ -61,7 +62,7 @@ class WebhookQueueDetailFragment : Fragment() {
         binding.apply {
             textWebhookId.text = getString(R.string.webhook_id_format, entity.id)
             textUrl.text = entity.url
-            textStatus.text = entity.status.displayName
+            textStatus.setText(entity.status.labelRes)
             textRetryCount.text = getString(R.string.webhook_queue_retry_count_format, entity.retryCount)
             textLastError.text = entity.lastError ?: getString(R.string.webhook_queue_no_error)
             textCreatedAt.text = formatTimestamp(entity.createdAt)

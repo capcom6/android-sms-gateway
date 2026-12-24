@@ -221,4 +221,15 @@
     <string name="unregister_device">Unregister device</string>
     <string name="confirm_unregister_device">Are you sure you want to unregister this device?
         You will need to sign up or sign in again to use the cloud server.</string>
+    <string name="state_pending">Pending</string>
+    <string name="state_cancelled">Cancelled</string>
+    <string name="state_processed">Processed</string>
+    <string name="state_sent">Sent</string>
+    <string name="state_delivered">Delivered</string>
+    <string name="state_failed">Failed</string>
+    <string name="webhook_status_pending">Pending</string>
+    <string name="webhook_status_processing">Processing</string>
+    <string name="webhook_status_completed">Completed</string>
+    <string name="webhook_status_failed">Failed</string>
+    <string name="webhook_status_permanently_failed">Permanently Failed</string>
 </resources>
