@@ -12,6 +12,8 @@ import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Watches [observedUri] on its own handler thread and calls [processNewMessages]
@@ -26,6 +28,11 @@ abstract class BaseContentObserver(
 
     private var handlerThread: HandlerThread? = null
     private var observer: ContentObserver? = null
+
+    // stop() uses quitSafely(), which does not wait for an in-flight scan.
+    // Serializing scans keeps a restart's catch-up from re-reading the mark
+    // the dying scan is still advancing and emitting the same rows twice.
+    private val scanLock = ReentrantLock()
 
     fun start() {
         if (observer != null) {
@@ -136,7 +143,7 @@ abstract class BaseContentObserver(
         }
 
         try {
-            processNewMessages()
+            scanLock.withLock { processNewMessages() }
         } catch (e: Throwable) {
             logsService.insert(
                 LogEntry.Priority.ERROR,
