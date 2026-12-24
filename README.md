@@ -332,6 +332,8 @@ Use webhooks to receive notifications for messaging events (e.g., incoming SMS a
 | `app:started`             | Triggered when the app is started, with the list of active SIM cards        |
 | `system:ping`             | Periodic heartbeat event                                                    |
 
+*Note*: The legacy outgoing names `sms:sent`, `sms:delivered`, `sms:failed`, and `sms:cancelled` are deprecated but still accepted and emitted with identical payloads alongside the `message:*` events, so existing webhook registrations keep working unchanged - no migration is required and no removal is scheduled. All other events are unchanged.
+
 #### Setting Up Webhooks
 
 Follow these steps to set up webhooks:
