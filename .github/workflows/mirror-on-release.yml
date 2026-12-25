@@ -1,0 +1,140 @@
+name: Mirror on release
+
+# OWNER SETUP (one-time, before the first v* tag push):
+#   1. Create an EMPTY public GitLab project: capcom6/android-sms-gateway
+#      (https://gitlab.com/capcom6/android-sms-gateway). Empty = no files/commits.
+#   2. In that project: Settings > Access Tokens -> create a project access
+#      token with the write_repository scope. Store it as the GitHub Actions
+#      SECRET named GITLAB_MIRROR_TOKEN (repo Settings > Secrets and variables
+#      > Actions). This workflow never echoes it; GitHub masks it in logs.
+#   3. Optional: if the mirror host/path differ from the defaults below, set
+#      repo VARIABLES GITLAB_MIRROR_HOST / GITLAB_MIRROR_PATH (Settings >
+#      Secrets and variables > Actions > Variables).
+#   4. The first run happens at the next v* tag push. Verify afterwards:
+#      the mirror has the bot tag commit with filled versions, then the
+#      fdroiddata MR (plan task T12, owner-gated) points Builds.commit at it.
+#
+# Model (plan 20260915-fdroid-finalization, owner decision 2026-12-25):
+# GitHub source keeps placeholder versions. On a v* tag push this job creates
+# ONE bot commit with filled versionName/versionCode (runs ONLY here) and
+# pushes branches + that bot commit as the tag ref to the GitLab mirror.
+# F-Droid builds from the mirror; its update lag is accepted, and
+# checkupdates opens fdroiddata MRs automatically thereafter.
+#
+# Trigger is tag push ONLY. Creating a GitHub Release in the UI pushes the
+# tag, which fires this workflow exactly once. Do NOT add a release-event
+# trigger here - it would double-run.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # actions/checkout of a tag push leaves HEAD detached with only
+      # remote-tracking refs (origin/*), no local refs/heads/* - so the
+      # branches push glob would match nothing. Materialize local branch
+      # refs from origin BEFORE the bot commit exists, and assert the
+      # fetch does not move detached HEAD (it must not: only refs move).
+      - name: Materialize local branch refs
+        run: |
+          set -euo pipefail
+          HEAD_BEFORE=$(git rev-parse HEAD)
+          git fetch origin '+refs/heads/*:refs/heads/*'
+          HEAD_AFTER=$(git rev-parse HEAD)
+          if [ "$HEAD_BEFORE" != "$HEAD_AFTER" ]; then
+            echo "::error::git fetch moved HEAD ($HEAD_BEFORE -> $HEAD_AFTER); refusing to continue."
+            exit 1
+          fi
+          echo "HEAD unchanged by fetch: $HEAD_AFTER"
+          echo "Local branch refs now present:"
+          git for-each-ref --format='  %(refname) %(objectname:short)' refs/heads/
+
+      - name: Compute filled version
+        id: ver
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          NAME="${TAG#v}"
+          if ! echo "$NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag '$TAG' does not match vX.Y.Z (name part '$NAME'); refusing to mirror."
+            exit 1
+          fi
+          CODE=$(python3 -c "from datetime import date; print((date.today()-date(2022,6,15)).days)")
+          OLDCODE=$(grep -E '^[[:space:]]*versionCode' app/build.gradle | grep -oE '[0-9]+' | head -n1)
+          PREVCODE=1652
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            RAW=$(git show "$PREV_TAG:app/build.gradle" 2>/dev/null | grep -E '^[[:space:]]*versionCode' | grep -oE '[0-9]+' | head -n1 || true)
+            if [ -n "$RAW" ] && [ "$RAW" -ge 1000 ]; then PREVCODE="$RAW"; fi
+            echo "Previous tag $PREV_TAG raw versionCode: ${RAW:-<none>}; effective PREVCODE=$PREVCODE"
+          else
+            echo "No previous tag reachable from HEAD^; PREVCODE floor = 1652"
+          fi
+          if [ "$CODE" -le "$PREVCODE" ] || [ "$CODE" -le 1652 ]; then
+            echo "::error::Computed versionCode $CODE is not > previous $PREVCODE and floor 1652; refusing to mirror."
+            exit 1
+          fi
+          echo "TAG=$TAG NAME=$NAME CODE=$CODE PREVCODE=$PREVCODE OLDCODE=$OLDCODE"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "oldcode=$OLDCODE" >> "$GITHUB_OUTPUT"
+
+      - name: Fill version and commit
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          NAME: ${{ steps.ver.outputs.name }}
+          CODE: ${{ steps.ver.outputs.code }}
+          OLDCODE: ${{ steps.ver.outputs.oldcode }}
+        run: |
+          set -euo pipefail
+          sed -i "s/versionName.*/versionName \"$NAME\"/" app/build.gradle
+          sed -i "s/versionCode.*/versionCode $CODE/" app/build.gradle
+          CHANGELOG_DIR="fastlane/metadata/android/en-US/changelogs"
+          if [ -f "$CHANGELOG_DIR/$OLDCODE.txt" ] && [ ! -f "$CHANGELOG_DIR/$CODE.txt" ]; then
+            git mv "$CHANGELOG_DIR/$OLDCODE.txt" "$CHANGELOG_DIR/$CODE.txt"
+          elif [ ! -f "$CHANGELOG_DIR/$OLDCODE.txt" ]; then
+            echo "::warning::No changelog file for old versionCode $OLDCODE; continuing without rename."
+          else
+            echo "Changelog $CODE.txt already exists; leaving $OLDCODE.txt untouched."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle fastlane/
+          if git diff --cached --quiet; then
+            echo "::error::Bot commit would be empty; refusing to mirror."
+            exit 1
+          fi
+          git commit -m "[mirror] release $TAG" -m "Filled versionName/versionCode for F-Droid mirror build. see #165"
+          git show --stat --oneline HEAD | head -n 20
+
+      - name: Push branches and bot tag to GitLab mirror
+        env:
+          GITLAB_HOST: ${{ vars.GITLAB_MIRROR_HOST || 'gitlab.com' }}
+          GITLAB_PATH: ${{ vars.GITLAB_MIRROR_PATH || 'capcom6/android-sms-gateway' }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::GitLab mirror token secret is not set; see workflow header setup steps."
+            exit 1
+          fi
+          echo "::add-mask::$GITLAB_TOKEN"
+          REMOTE="https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_PATH}.git"
+          git push "$REMOTE" 'refs/heads/*:refs/heads/*'
+          git push "$REMOTE" "HEAD:refs/tags/${TAG}"

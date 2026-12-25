@@ -3,6 +3,10 @@ name: Build APK
 on:
   workflow_call:
     inputs:
+      version-name:
+        required: false
+        type: string
+        default: ''
       build-type:
         required: true
         type: string
@@ -43,6 +47,19 @@ jobs:
 
       - name: Setup Google Services
         run: echo ${{ secrets.google-services-json }} | base64 --decode > ./app/google-services.json
+
+      # PLAY artifacts only: fill version from the release tag in this
+      # ephemeral checkout. Committed source stays placeholder; F-Droid
+      # never sees this step - it builds the GitLab mirror tag commit
+      # created by mirror-on-release.yml, which carries filled versions.
+      # Skipped when version-name is empty (PR builds keep placeholders).
+      - name: Set App Version
+        if: inputs.version-name != ''
+        run: |
+          export VERSION_NAME='${{ inputs.version-name }}'
+          export VERSION_CODE=$(python3 -c "from datetime import date; print((date.today()-date(2022,6,15)).days)")
+          sed -i "s/versionName.*/versionName \"${VERSION_NAME#v}\"/" app/build.gradle
+          sed -i "s/versionCode.*/versionCode $VERSION_CODE/" app/build.gradle
 
       - name: Test
         run: ./gradlew test

@@ -12,6 +12,7 @@ jobs:
     name: Build ${{ matrix.build-type }}
     uses: ./.github/workflows/build-apk.yml
     with:
+      version-name: ${{ github.ref_name }}
       build-type: ${{ matrix.build-type }}
     secrets:
       google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
