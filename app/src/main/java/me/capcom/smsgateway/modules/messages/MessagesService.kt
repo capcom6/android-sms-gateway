@@ -205,91 +205,9 @@ class MessagesService(
             }
 
             EventsReceiver.ACTION_DELIVERED -> when (resultCode) {
-                Activity.RESULT_OK -> {
-                    val pdu = intent.extras?.getByteArray("pdu")
-                    val format = intent.getStringExtra("format")
-
-                    logsService.insert(
-                        LogEntry.Priority.DEBUG,
-                        MODULE_NAME,
-                        "Delivery report received",
-                        mapOf(
-                            "format" to format,
-                            "pduSize" to (pdu?.size ?: 0),
-                            "data" to intent.dataString,
-                        )
-                    )
-
-                    val message = try {
-                        if (format != null
-                            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                        ) {
-                            SmsMessage.createFromPdu(pdu, format)
-                        } else {
-                            SmsMessage.createFromPdu(pdu)
-                        }
-                    } catch (e: Throwable) {
-                        logsService.insert(
-                            LogEntry.Priority.WARN,
-                            MODULE_NAME,
-                            "Can't parse delivery report",
-                            mapOf(
-                                "format" to format,
-                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
-                                "error" to e.message,
-                            )
-                        )
-                        null
-                    }
-
-                    if (message == null) {
-                        logsService.insert(
-                            LogEntry.Priority.WARN,
-                            MODULE_NAME,
-                            "Delivery report has no parsable PDU, leaving recipient state unchanged",
-                            mapOf(
-                                "format" to format,
-                                "pdu" to pdu?.joinToString("") { "%02x".format(it) },
-                            )
-                        )
-                        return
-                    } else {
-                        val rawStatus = message.status
-                        val scAddress = message.serviceCenterAddress
-                        val status = if (format == "3gpp2") {
-                            rawStatus
-                        } else {
-                            rawStatus and 0x7F
-                        }
-                        logsService.insert(
-                            LogEntry.Priority.DEBUG,
-                            MODULE_NAME,
-                            "Delivery report parsed",
-                            mapOf(
-                                "format" to (format ?: "default(3gpp)"),
-                                "rawStatus" to rawStatus,
-                                "status" to status,
-                                "scAddress" to scAddress,
-                            )
-                        )
-
-                        when {
-                            format == "3gpp2" -> when (rawStatus ushr 24 and 0x3) {
-                                0 -> ProcessingState.Delivered to (rawStatus ushr 16 and 0xFF).takeIf { it > 0 }
-                                    ?.let { "Delivery result from SC $scAddress: $it" }
-
-                                1 -> return // SC will make more attempts
-                                else -> ProcessingState.Failed to
-                                    "Delivery result from SC $scAddress: ${rawStatus ushr 16 and 0xFF}"
-                            }
-
-                            status < 0b0100000 -> ProcessingState.Delivered to status.takeIf { it > 0 }
-                                ?.let { "Delivery result from SC $scAddress: $it" }
-
-                            status < 0b1000000 -> return // SC will make more attempts
-                            else -> ProcessingState.Failed to "Delivery result from SC $scAddress: $status"
-                        }
-                    }
+                Activity.RESULT_OK -> when (val outcome = resolveDelivery(intent)) {
+                    is DeliveryOutcome.Resolved -> outcome.state to outcome.error
+                    DeliveryOutcome.RetryLater, DeliveryOutcome.Unparsable -> return
                 }
 
                 else -> ProcessingState.Failed to "Delivery result: $resultCode"
@@ -476,6 +394,123 @@ class MessagesService(
         }
 
         return false
+    }
+
+    /**
+     * Interprets a successful delivery-report intent: logs the raw report,
+     * parses the status-report PDU when one is present, and maps the result
+     * to a recipient outcome. A missing PDU means Android 17 message
+     * promotion replayed a bare RESULT_OK after the provider row reached
+     * complete status - there is nothing to parse, the delivery is confirmed.
+     */
+    private fun resolveDelivery(intent: Intent): DeliveryOutcome {
+        val pdu = intent.extras?.getByteArray("pdu")
+        val format = intent.getStringExtra("format")
+        val is3gpp2 = format == "3gpp2"
+
+        logsService.insert(
+            LogEntry.Priority.DEBUG,
+            MODULE_NAME,
+            "Delivery report received",
+            mapOf(
+                "format" to format,
+                "pduSize" to (pdu?.size ?: 0),
+                "data" to intent.dataString,
+            )
+        )
+
+        if (pdu == null) {
+            logsService.insert(
+                LogEntry.Priority.INFO,
+                MODULE_NAME,
+                "Delivery confirmed without status-report PDU",
+                mapOf(
+                    "format" to format,
+                    "data" to intent.dataString,
+                )
+            )
+            return DeliveryOutcome.Resolved(
+                ProcessingState.Delivered,
+                "Delivered (confirmed by system, no status-report PDU)"
+            )
+        }
+
+        val message = try {
+            if (format != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+            ) {
+                SmsMessage.createFromPdu(pdu, format)
+            } else {
+                SmsMessage.createFromPdu(pdu)
+            }
+        } catch (e: Throwable) {
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "Can't parse delivery report",
+                mapOf(
+                    "format" to format,
+                    "pdu" to pdu.joinToString("") { "%02x".format(it) },
+                    "error" to e.message,
+                )
+            )
+            null
+        }
+
+        if (message == null) {
+            logsService.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "Delivery report has no parsable PDU, leaving recipient state unchanged",
+                mapOf(
+                    "format" to format,
+                    "pdu" to pdu.joinToString("") { "%02x".format(it) },
+                )
+            )
+            return DeliveryOutcome.Unparsable
+        }
+
+        val rawStatus = message.status
+        val scAddress = message.serviceCenterAddress
+        val status = if (is3gpp2) rawStatus else rawStatus and 0x7F
+        logsService.insert(
+            LogEntry.Priority.DEBUG,
+            MODULE_NAME,
+            "Delivery report parsed",
+            mapOf(
+                "format" to (format ?: "default(3gpp)"),
+                "rawStatus" to rawStatus,
+                "status" to status,
+                "scAddress" to scAddress,
+            )
+        )
+
+        return when {
+            is3gpp2 -> when (rawStatus ushr 24 and 0x3) {
+                0 -> DeliveryOutcome.Resolved(
+                    ProcessingState.Delivered,
+                    (rawStatus ushr 16 and 0xFF).takeIf { it > 0 }
+                        ?.let { "Delivery result from SC $scAddress: $it" }
+                )
+
+                1 -> DeliveryOutcome.RetryLater // SC will make more attempts
+                else -> DeliveryOutcome.Resolved(
+                    ProcessingState.Failed,
+                    "Delivery result from SC $scAddress: ${rawStatus ushr 16 and 0xFF}"
+                )
+            }
+
+            status < 0b0100000 -> DeliveryOutcome.Resolved(
+                ProcessingState.Delivered,
+                status.takeIf { it > 0 }?.let { "Delivery result from SC $scAddress: $it" }
+            )
+
+            status < 0b1000000 -> DeliveryOutcome.RetryLater // SC will make more attempts
+            else -> DeliveryOutcome.Resolved(
+                ProcessingState.Failed,
+                "Delivery result from SC $scAddress: $status"
+            )
+        }
     }
 
     private fun mmsErrorToMessage(resultCode: Int): String {
