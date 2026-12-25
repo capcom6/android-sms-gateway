@@ -4,8 +4,9 @@ on:
   workflow_call:
     inputs:
       version-name:
-        required: true
+        required: false
         type: string
+        default: ''
       build-type:
         required: true
         type: string
@@ -47,14 +48,30 @@ jobs:
       - name: Setup Google Services
         run: echo ${{ secrets.google-services-json }} | base64 --decode > ./app/google-services.json
 
+      # PLAY artifacts only: fill version from the release tag in this
+      # ephemeral checkout. Committed source stays placeholder; F-Droid
+      # never sees this step - it builds the GitLab mirror tag commit
+      # created by mirror-on-release.yml, which carries filled versions.
+      # Skipped when version-name is empty (PR builds keep placeholders).
       - name: Set App Version
+        if: inputs.version-name != ''
         run: |
           export VERSION_NAME='${{ inputs.version-name }}'
+          export VERSION_CODE=$(python3 -c "from datetime import date; print((date.today()-date(2022,6,15)).days)")
           sed -i "s/versionName.*/versionName \"${VERSION_NAME#v}\"/" app/build.gradle
-          sed -i "s/versionCode.*/versionCode $(( ($(date +%s) - $(date -d "2022-06-15" +%s)) / 86400 ))/" app/build.gradle
+          sed -i "s/versionCode.*/versionCode $VERSION_CODE/" app/build.gradle
 
       - name: Test
         run: ./gradlew test
+
+      # F-Droid builds its own APK; this is a smoke build only (no artifact
+      # upload). fdroid needs no google-services/keystore at gradle level
+      # (file-exists guards in app/build.gradle). Gated to run once per
+      # workflow invocation: pr-build/release-build call this workflow twice
+      # via matrix (release+insecure), so unconditional would build it twice.
+      - name: Smoke build fdroid
+        if: inputs.build-type == 'release'
+        run: ./gradlew assembleFdroidRelease
 
       #1
       - name: Decode Keystore
@@ -74,7 +91,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.signing-key-password }}
           SIGNING_STORE_PASSWORD: ${{ secrets.signing-store-password }}
           TARGET: ${{ inputs.build-type }}
-        run: ./gradlew assemble${TARGET^}
+        run: ./gradlew assemblePlay${TARGET^}
 
       - name: Build ${{ inputs.build-type }} bundle
         env:
@@ -83,12 +100,23 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.signing-key-password }}
           SIGNING_STORE_PASSWORD: ${{ secrets.signing-store-password }}
           TARGET: ${{ inputs.build-type }}
-        run: ./gradlew bundle${TARGET^}
+        run: ./gradlew bundlePlay${TARGET^}
+
+      # AAB outputs keep the app-play-* name; restore the legacy filename so
+      # release automation is unaffected by the flavor split.
+      - name: Restore the legacy bundle filename
+        env:
+          TARGET: ${{ inputs.build-type }}
+        run: |
+          cd app/build/outputs/bundle/play${TARGET^}
+          mv app-play-*.aab app-${TARGET}.aab
       #3
       - name: Upload ${{ inputs.build-type }} Build to Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.build-type }}-artifacts
           path: |
-            app/build/outputs/apk/${{ inputs.build-type }}/
-            app/build/outputs/bundle/${{ inputs.build-type }}/
+            app/build/outputs/apk/play/${{ inputs.build-type }}/
+            # AABs go to outputs/bundle/<variant>/ (playRelease, playInsecure),
+            # not bundle/<flavor>/<buildType>/ like APKs.
+            app/build/outputs/bundle/play${{ inputs.build-type == 'release' && 'Release' || 'Insecure' }}/

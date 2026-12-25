@@ -1,0 +1,24 @@
+SMS Gateway turns your Android smartphone into an SMS gateway. It is a lightweight application that lets you send SMS messages programmatically via an API or CLI tool and receive webhooks on incoming SMS. This makes it ideal for integrating SMS functionality into your own applications or services: authentication and verification codes, transactional confirmations, reminders, notifications, and user feedback.
+
+Two operating modes share the same basic API:
+
+- Local Server: start the gateway on the device and send messages from your local network, with interactive Swagger API documentation hosted on the device itself.
+- Cloud Server: use the hosted cloud server when the device has a dynamic or shared IP address. The device is registered only after you explicitly sign up or sign in - it never registers itself in the background. For further privacy you can deploy your own private server.
+
+Message handling:
+- Send SMS and MMS via the API, including long messages with automatic partitioning and Base64-encoded MMS attachments with optional subject and text.
+- Track message status in real time (pending, sent, delivered, failed, cancelled) and cancel queued messages before they are sent.
+- View all received SMS, Data SMS, and MMS messages in the app with organized tabs and statistics.
+- Schedule messages for future delivery and restrict sending to configurable working hours and rate limits per period.
+- Filter the message list by state and type.
+- Support for Data SMS binary payloads and devices with multiple SIM cards; multiple devices can connect to the same account and messages are distributed across them.
+
+Webhooks and integration:
+- Register webhooks for events such as incoming SMS, Data SMS and MMS (including batched events), message sent, delivered, failed or cancelled, MMS downloaded, app started, and periodic pings.
+- Inspect the webhook delivery queue in the app to see pending deliveries and retries.
+
+Security and privacy:
+- End-to-end encryption: message content and recipients' phone numbers are encrypted before they leave the device and decrypted on the device.
+- Creating an account requires no email or other personal details; the device can be unregistered from the cloud server at any time.
+
+Requires Android 6.0 (API 23) or above. Source code and documentation are open: https://sms-gate.app
