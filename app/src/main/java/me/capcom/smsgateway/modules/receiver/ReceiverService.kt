@@ -138,6 +138,13 @@ class ReceiverService : KoinComponent {
             SubscriptionsHelper.getPhoneNumber(context, it)
         }
 
+        // Enqueue before the local duplicate check: a message already saved
+        // locally (e.g. received while cloud upload was disabled or no
+        // passphrase was set) must still reach the cloud on re-export.
+        // Re-enqueueing is idempotent — the pending-upload queue dedupes on
+        // (type, message_id) while pending, and the server dedupes on
+        // (ext_id, device_id) via ON CONFLICT DO NOTHING — so this only
+        // costs a redundant upload attempt for already-uploaded messages.
         try {
             gatewayService.enqueueInboxMessage(
                 context,
@@ -177,7 +184,7 @@ class ReceiverService : KoinComponent {
 
         return when (message) {
             is InboxMessage.Text -> WebHookEvent.SmsReceived to SmsEventPayload.SmsReceived(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = incoming.id,
                 message = message.text,
                 sender = incoming.sender,
                 simNumber = simNumber,
@@ -186,7 +193,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.Data -> WebHookEvent.SmsDataReceived to SmsEventPayload.SmsDataReceived(
-                messageId = message.hashCode().toUInt().toString(16),
+                messageId = incoming.id,
                 data = Base64.encodeToString(message.data, Base64.NO_WRAP),
                 simNumber = simNumber,
                 receivedAt = message.date,
@@ -195,7 +202,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.MmsHeaders -> WebHookEvent.MmsReceived to MmsReceivedPayload(
-                messageId = message.messageId ?: message.transactionId,
+                messageId = incoming.id,
                 simNumber = simNumber,
                 transactionId = message.transactionId,
                 subject = message.subject,
@@ -207,7 +214,7 @@ class ReceiverService : KoinComponent {
             )
 
             is InboxMessage.MMS -> WebHookEvent.MmsDownloaded to MmsDownloadedPayload(
-                messageId = message.messageId,
+                messageId = incoming.id,
                 sender = incoming.sender,
                 recipient = recipient,
                 simNumber = simNumber,
@@ -381,24 +388,7 @@ class ReceiverService : KoinComponent {
                     receiverSettings.mmsMaxInlineAttachmentBytes,
                 ) ?: continue
 
-                val inboxMessage = InboxMessage.MMS(
-                    messageId = mmsId.toString(),
-                    body = message.body,
-                    subject = message.subject,
-                    attachments = message.attachments.map {
-                        InboxMessage.MMS.Attachment(
-                            partId = it.partId,
-                            contentType = it.contentType,
-                            name = it.name,
-                            size = it.size,
-                            data = it.data,
-                            omitted = it.omitted,
-                        )
-                    },
-                    address = message.sender,
-                    date = message.date,
-                    subscriptionId = message.subscriptionId
-                )
+                val inboxMessage = message.toInboxMessage()
 
                 val inlineBytes = inboxMessage.attachments.sumOf { it.data?.length?.toLong() ?: 0L }
                 if (inlineBytes > inlineBudget) {
@@ -430,6 +420,7 @@ class ReceiverService : KoinComponent {
     private fun InboxMessage.MMS.withoutInlineData(): InboxMessage.MMS {
         return InboxMessage.MMS(
             messageId = messageId,
+            transactionId = transactionId,
             body = body,
             subject = subject,
             attachments = attachments.map {
@@ -442,9 +433,11 @@ class ReceiverService : KoinComponent {
                     omitted = true,
                 )
             },
+            recipients = recipients,
             address = address,
             date = date,
             subscriptionId = subscriptionId,
+            providerId = providerId,
         )
     }
 
