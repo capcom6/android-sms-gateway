@@ -1,0 +1,28 @@
+<resources>
+    <string-array name="limit_periods_titles">
+        <item>معطل</item>
+        <item>دقيقة</item>
+        <item>30 دقيقة</item>
+        <item>ساعة</item>
+        <item>يوم</item>
+    </string-array>
+    <string-array name="sim_selection_modes_titles">
+        <item>افتراضي النظام</item>
+        <item>بالتناوب</item>
+        <item>عشوائي</item>
+    </string-array>
+    <string-array name="processing_order_titles">
+        <item>LIFO (الرسائل الأحدث أولًا)</item>
+        <item>FIFO (الرسائل الأقدم أولًا)</item>
+    </string-array>
+    <string-array name="notification_channels_titles">
+        <item>تلقائي</item>
+        <item>SSE فقط</item>
+    </string-array>
+    <string-array name="rotation_intervals_titles">
+        <item>@string/disabled</item>
+        <item>30 يومًا</item>
+        <item>60 يومًا</item>
+        <item>90 يومًا</item>
+    </string-array>
+</resources>
