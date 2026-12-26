@@ -36,7 +36,7 @@ class IncomingMessagesService(
         }
 
         return IncomingMessage(
-            id = buildId(message),
+            id = message.id,
             type = type,
             sender = message.address,
             recipient = recipient,
@@ -68,7 +68,7 @@ class IncomingMessagesService(
         message.attachments.forEach { att ->
             when {
                 att.omitted || att.data != null ->
-                    persistAttachment(messageId, message.messageId, att)
+                    persistAttachment(messageId, message.id, att)
 
                 else -> Unit
             }
@@ -138,19 +138,23 @@ class IncomingMessagesService(
         return repository.select(type, from, to, limit, offset)
     }
 
-    fun getById(id: String): IncomingMessage? {
-        return repository.selectById(id)
-    }
-
     fun findAttachment(id: String, partId: Long): MmsAttachmentStorage.StoredAttachment? {
         attachmentStorage.find(id, partId)?.let { return it }
+        // Legacy alias: pre-unification webhooks carried the bare provider
+        // _id while attachments were stored under "mms:<_id.hashCode()>".
         if (id.contains(':')) return null
-        return attachmentStorage.find(mmsInboxId(id), partId)
+        return attachmentStorage.find(mmsLegacyId(id), partId)
     }
 
     fun isMessageProcessed(message: InboxMessage): Boolean {
-        return getById(buildId(message)) != null
+        if (repository.selectById(message.id) != null) return true
+        // Legacy MMS rows were stored under "mms:<provider _id.hashCode()>";
+        // probe that id so a refresh over a pre-upgrade row does not duplicate.
+        val providerId = (message as? InboxMessage.MMS)?.providerId ?: return false
+        return repository.selectById(mmsLegacyId(providerId.toString())) != null
     }
+
+    private fun mmsLegacyId(providerId: String): String = "mms:${providerId.hashCode()}"
 
     fun start(context: Context) {
         settings.lifetimeDays ?: return
@@ -166,20 +170,6 @@ class IncomingMessagesService(
         repository.truncate(System.currentTimeMillis() - lifetime * 86400000L)
         attachmentStorage.cleanup(lifetime)
     }
-
-    private fun buildId(message: InboxMessage): String {
-        val prefix = when (message) {
-            is InboxMessage.Data -> "data:"
-            is InboxMessage.MMS -> return mmsInboxId(message.messageId)
-            is InboxMessage.MmsHeaders -> "mms-header:"
-            is InboxMessage.Text -> "text:"
-        }
-
-        return prefix + message.hashCode().toString()
-    }
-
-    private fun mmsInboxId(providerMmsId: String): String =
-        "mms:" + providerMmsId.hashCode()
 
     private fun InboxMessage.toPreview(): String {
         return when (this) {

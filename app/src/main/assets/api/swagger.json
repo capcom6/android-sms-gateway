@@ -131,6 +131,10 @@
                 "nullable": true,
                 "type": "string"
               },
+              "messageId": {
+                "description": "`mms:` followed by a lowercase hex key from the same chain as the `mms:received` messageId: first the carrier Message-ID header (12 bytes / 24 hex digits, 28 characters total), then the transaction-id (24 hex digits, 28 characters), and when neither header is present a content digest — the first 16 bytes / 32 lowercase hex digits (36 characters total) of the SHA-256 digest of sender, receive timestamp, subject, body, sorted TO recipients and sorted attachment metadata. This is also the id in GET /inbox responses and the key for attachment downloads. Combine with the top-level `deviceId` when deduplicating. When the carrier Message-ID is present, the hex key equals the text after the `mms-header:` prefix of the `mms:received` messageId, so the two events for one MMS can be paired; pairing is best-effort and unavailable when either side falls back. Content digests cover attachment metadata only, not bytes; two distinct MMS with identical sender, recipients, second-resolution timestamp, subject, body, and attachment type/name/size collide and the second is suppressed as already processed. messageId is a hash, not a unique identity.",
+                "type": "string"
+              },
               "receivedAt": {
                 "description": "The timestamp when the MMS message was received.",
                 "format": "date-time",
@@ -161,6 +165,10 @@
             "properties": {
               "contentClass": {
                 "description": "MMS content classification",
+                "type": "string"
+              },
+              "messageId": {
+                "description": "`mms-header:` followed by 24 lowercase hex digits (12 bytes of the SHA-256 digest), 35 characters total: of the carrier Message-ID when the notification carries one, otherwise of the transaction-id. When both the notification and the downloaded row carry the same carrier Message-ID, this key equals the text after the `mms:` prefix of the `mms:downloaded` messageId, so the two events for one MMS can be paired; pairing is best-effort.",
                 "type": "string"
               },
               "receivedAt": {
