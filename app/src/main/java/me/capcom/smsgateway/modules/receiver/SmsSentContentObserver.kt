@@ -61,28 +61,32 @@ class SmsSentContentObserver : BaseContentObserver(Uri.parse("content://sms"), "
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val date = c.getLong(2)
-                val message = SentMessage(
-                    id = id,
-                    address = c.getString(1) ?: "",
-                    body = c.getString(3) ?: "",
-                    date = Date(date),
-                    subscriptionId = if (projection.size > 5) {
-                        c.getInt(5).takeIf { it >= 0 }
-                    } else {
-                        null
-                    },
-                    creator = c.getString(4),
-                )
 
-                try {
-                    receiverSvc.processDeviceSent(context, message)
-                } catch (e: Exception) {
-                    logsService.insert(
-                        LogEntry.Priority.ERROR,
-                        MODULE_NAME,
-                        "Failed processing sent SMS (id=$id)",
-                        mapOf("smsId" to id, "error" to (e.message ?: e.toString())),
+                // Self-sent rows are dropped here, before any webhook work,
+                // but still advance the mark below so later scans converge.
+                if (c.getString(4) != context.packageName) {
+                    val message = SentMessage(
+                        id = id,
+                        address = c.getString(1) ?: "",
+                        body = c.getString(3) ?: "",
+                        date = Date(date),
+                        subscriptionId = if (projection.size > 5) {
+                            c.getInt(5).takeIf { it >= 0 }
+                        } else {
+                            null
+                        },
                     )
+
+                    try {
+                        receiverSvc.processDeviceSent(context, message)
+                    } catch (e: Exception) {
+                        logsService.insert(
+                            LogEntry.Priority.ERROR,
+                            MODULE_NAME,
+                            "Failed processing sent SMS (id=$id)",
+                            mapOf("smsId" to id, "error" to (e.message ?: e.toString())),
+                        )
+                    }
                 }
 
                 mark = SmsSentHighWaterMark(maxOf(mark.id, id), maxOf(mark.date, date))

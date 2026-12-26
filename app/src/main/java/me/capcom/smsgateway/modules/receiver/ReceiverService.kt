@@ -133,10 +133,6 @@ class ReceiverService : KoinComponent {
     }
 
     fun processDeviceSent(context: Context, message: SentMessage) {
-        if (message.creator == context.packageName) {
-            return
-        }
-
         val simSlotIndex = message.subscriptionId?.let {
             SubscriptionsHelper.getSimSlotIndex(context, it)
         }

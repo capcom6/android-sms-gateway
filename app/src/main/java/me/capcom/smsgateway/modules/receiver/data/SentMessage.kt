@@ -8,7 +8,6 @@ class SentMessage(
     val body: String,
     val date: Date,
     val subscriptionId: Int?,
-    val creator: String?,
 )
 
 /**
