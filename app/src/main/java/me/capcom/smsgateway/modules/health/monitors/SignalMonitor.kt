@@ -22,7 +22,7 @@ class SignalMonitor(
 
         val checks = mutableMapOf(
             "level" to CheckResult(
-                Status.PASS,
+                if (signalStrength.level.toLong() > 0) Status.PASS else Status.FAIL,
                 signalStrength.level.toLong(),
                 "level",
                 "Cellular signal level, from 0 (none) to 4 (full)"
@@ -32,7 +32,7 @@ class SignalMonitor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             selectStrongestCell(signalStrength.cellSignalStrengths) { it.level }?.let { cell ->
                 checks["level"] = CheckResult(
-                    Status.PASS,
+                    if (cell.level.toLong() > 0) Status.PASS else Status.FAIL,
                     cell.level.toLong(),
                     "level",
                     "Cellular signal level, from 0 (none) to 4 (full)"
