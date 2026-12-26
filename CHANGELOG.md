@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Incoming MMS messages now carry one unified global ID (`mms:<key>` for downloaded messages, `mms-header:<key>` for notifications) that is used unchanged as the webhook `messageId`, the cloud inbox upload id, the `GET /inbox` entry id, and the attachment-download key. The key is derived from the carrier `Message-ID` header, then the `transaction-id`, then a content digest; when both events carry the same carrier `Message-ID`, the hex keys match so `mms:received` and `mms:downloaded` can be paired. Deduplicate on the top-level `deviceId` plus `messageId`, not on `messageId` alone — the content-digest fallback is a hash, not a globally assigned identity, and two distinct MMS with identical sender, recipients, timestamp, subject, body, and attachment metadata can collide [ecd0ffec]
+
+## [v1.80.4] - 2026-12-23
+
 ### Added
 
-- New `message:sent`, `message:delivered`, `message:failed`, and `message:cancelled` webhook events for outgoing messages — use these names for new webhook registrations [2a8ae372]
+- New `message:sent`, `message:delivered`, `message:failed`, and `message:cancelled` webhook events for outgoing messages — use these names for new webhook registrations; outgoing states now emit both the legacy `sms:*` event and the new `message:*` event with the same payload, so existing `sms:*` registrations keep working [1b948c6f]
 
 ## [v1.80.3] - 2026-12-22
 
@@ -1351,7 +1357,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDK version check for SmsManager compatibility [4b7e593]
 
 
-[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.3...HEAD
+[Unreleased]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.4...HEAD
+[v1.80.4]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.3...v1.80.4
 [v1.80.3]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.2...v1.80.3
 [v1.80.2]: https://github.com/capcom6/android-sms-gateway/compare/v1.80.1...v1.80.2
 [v1.80.0]: https://github.com/capcom6/android-sms-gateway/compare/v1.79.7...v1.80.0
