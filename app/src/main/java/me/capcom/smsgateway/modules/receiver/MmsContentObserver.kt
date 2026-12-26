@@ -9,7 +9,6 @@ import android.os.HandlerThread
 import androidx.core.content.ContextCompat
 import me.capcom.smsgateway.modules.logs.LogsService
 import me.capcom.smsgateway.modules.logs.db.LogEntry
-import me.capcom.smsgateway.modules.receiver.data.InboxMessage
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -183,7 +182,8 @@ class MmsContentObserver : KoinComponent {
                 mmsId,
                 receiverSettings.mmsMaxInlineAttachmentBytes,
             ) ?: return
-            val needsRetry = message.sender == "unknown" || (message.body.isNullOrBlank() && message.attachments.isEmpty())
+            val needsRetry =
+                message.sender == "unknown" || (message.body.isNullOrBlank() && message.attachments.isEmpty())
             if (!needsRetry) break
             if (attempt < MMS_DOWNLOAD_MAX_RETRIES) {
                 logsService.insert(
@@ -201,24 +201,7 @@ class MmsContentObserver : KoinComponent {
 
             receiverSvc.process(
                 context,
-                InboxMessage.MMS(
-                    mmsId.toString(),
-                    msg.body,
-                    msg.subject,
-                    msg.attachments.map {
-                        InboxMessage.MMS.Attachment(
-                            it.partId,
-                            it.contentType,
-                            it.name,
-                            it.size,
-                            it.data,
-                            it.omitted,
-                        )
-                    },
-                    msg.sender,
-                    msg.date,
-                    msg.subscriptionId
-                ),
+                msg.toInboxMessage(),
                 true,
             )
         }
