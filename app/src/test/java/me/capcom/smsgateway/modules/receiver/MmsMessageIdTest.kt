@@ -79,6 +79,32 @@ internal class MmsMessageIdTest {
     }
 
     @Test
+    fun ccOnlyChangesDoNotChangeId() {
+        // `recipients` is TO-only and feeds the digest; CC rides in the
+        // separate `ccRecipients`, so a CC-only difference (e.g. CC rows
+        // arriving after the row was first processed) must not change the id
+        // and duplicate the message on refresh.
+        val original = message(recipients = listOf("+15551234567"))
+        val withCc = message(
+            recipients = listOf("+15551234567"),
+            ccRecipients = listOf("+15550007777"),
+        )
+
+        assertEquals(id(original), id(withCc))
+        assertEquals(withCc.ccRecipients, withCc.toInboxMessage().ccRecipients)
+    }
+
+    @Test
+    fun payloadRecipientsMergeToAndCcDedupedAcrossClasses() {
+        val inbox = message(
+            recipients = listOf("+15551234567"),
+            ccRecipients = listOf("+15550007777", "+15551234567"),
+        ).toInboxMessage()
+
+        assertEquals(listOf("+15550007777", "+15551234567"), inbox.allRecipients)
+    }
+
+    @Test
     fun idHasHexShape() {
         val id = id(message())
 
@@ -171,7 +197,10 @@ internal class MmsMessageIdTest {
     private fun id(message: MmsContentReader.MmsMessage): String =
         message.toInboxMessage().id
 
-    private fun message() = MmsContentReader.MmsMessage(
+    private fun message(
+        recipients: List<String> = listOf("+15551234567"),
+        ccRecipients: List<String> = emptyList(),
+    ) = MmsContentReader.MmsMessage(
         id = 42L,
         sender = "+15550009999",
         subject = "Photos",
@@ -179,7 +208,8 @@ internal class MmsMessageIdTest {
         date = Date(1_700_000_000_000L),
         attachments = listOf(part(3L, "image/jpeg", "photo.jpg", 38421L)),
         subscriptionId = 1,
-        recipients = listOf("+15551234567"),
+        recipients = recipients,
+        ccRecipients = ccRecipients,
     )
 
     private fun part(

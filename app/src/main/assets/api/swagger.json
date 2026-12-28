@@ -132,7 +132,7 @@
                 "type": "string"
               },
               "messageId": {
-                "description": "`mms:` followed by a lowercase hex key from the same chain as the `mms:received` messageId: first the carrier Message-ID header (12 bytes / 24 hex digits, 28 characters total), then the transaction-id (24 hex digits, 28 characters), and when neither header is present a content digest — the first 16 bytes / 32 lowercase hex digits (36 characters total) of the SHA-256 digest of sender, receive timestamp, subject, body, sorted TO recipients and sorted attachment metadata. This is also the id in GET /inbox responses and the key for attachment downloads. Combine with the top-level `deviceId` when deduplicating. When the carrier Message-ID is present, the hex key equals the text after the `mms-header:` prefix of the `mms:received` messageId, so the two events for one MMS can be paired; pairing is best-effort and unavailable when either side falls back. Content digests cover attachment metadata only, not bytes; two distinct MMS with identical sender, recipients, second-resolution timestamp, subject, body, and attachment type/name/size collide and the second is suppressed as already processed. messageId is a hash, not a unique identity.",
+                "description": "`mms:` followed by a lowercase hex key from the same chain as the `mms:received` messageId: first the carrier Message-ID header (12 bytes / 24 hex digits, 28 characters total), then the transaction-id (24 hex digits, 28 characters), and when neither header is present a content digest — the first 16 bytes / 32 lowercase hex digits (36 characters total) of the SHA-256 digest of sender, receive timestamp, subject, body, sorted TO recipients (excluding the sender) and sorted attachment metadata. This is also the id in GET /inbox responses and the key for attachment downloads. Combine with the top-level `deviceId` when deduplicating. When the carrier Message-ID is present, the hex key equals the text after the `mms-header:` prefix of the `mms:received` messageId, so the two events for one MMS can be paired; pairing is best-effort and unavailable when either side falls back. Content digests cover attachment metadata only, not bytes; two distinct MMS with identical sender, recipients, second-resolution timestamp, subject, body, and attachment type/name/size collide and the second is suppressed as already processed. messageId is a hash, not a unique identity.",
                 "type": "string"
               },
               "receivedAt": {
@@ -140,8 +140,20 @@
                 "format": "date-time",
                 "type": "string"
               },
+              "recipients": {
+                "description": "TO and CC addresses of the MMS other than the sender. For a group MMS, the other participants; usually includes the device's own number.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "subject": {
                 "description": "Message subject line.",
+                "nullable": true,
+                "type": "string"
+              },
+              "threadId": {
+                "description": "Device-local Android conversation id (`thread_id`) the MMS was filed under; stable for the same participants on this device.",
                 "nullable": true,
                 "type": "string"
               }

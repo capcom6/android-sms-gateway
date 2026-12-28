@@ -5,13 +5,13 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
+import androidx.core.database.getLongOrNull
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.Date
 
 object MmsContentReader {
-
-    private const val ADDR_TYPE_TO = 151
 
     data class MmsMessage(
         val id: Long,
@@ -22,11 +22,21 @@ object MmsContentReader {
         val attachments: List<MmsAttachment>,
         val subscriptionId: Int?,
         val textOmitted: Boolean = false,
+        /**
+         * TO addresses excluding the sender. Feeds the content-digest
+         * fallback id, so it must stay TO-only: widening it to TO + CC would
+         * change the id of already-saved messages and duplicate them on
+         * refresh. CC rides separately in [ccRecipients].
+         */
         val recipients: List<String> = emptyList(),
+        /** CC addresses excluding the sender; payload only, never part of the identity. */
+        val ccRecipients: List<String> = emptyList(),
         /** Carrier `Message-ID` header (`m_id`), when the provider row carries one. */
         val messageId: String? = null,
         /** MMS `transaction-id` header (`tr_id`), when the provider row carries one. */
         val transactionId: String? = null,
+        /** Device-local conversation id (`thread_id`), when the provider reports one. */
+        val threadId: Long? = null,
     )
 
     data class MmsAttachment(
@@ -64,7 +74,7 @@ object MmsContentReader {
 
         // 1. Message-level fields
         val mmsUri = Uri.parse("content://mms/$mmsId")
-        val projection = mutableListOf("sub", "date", "m_id", "tr_id")
+        val projection = mutableListOf("sub", "date", "m_id", "tr_id", "thread_id")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             projection += "sub_id"
         }
@@ -80,6 +90,7 @@ object MmsContentReader {
         val messageId: String?
         val transactionId: String?
         val subscriptionId: Int?
+        val threadId: Long?
         mmsCursor.use { c ->
             if (!c.moveToFirst()) return null
             subject = recoverSubjectEncoding(c.getString(0))
@@ -87,35 +98,19 @@ object MmsContentReader {
             date = Date(c.getLong(1) * 1000)
             messageId = c.getString(2)?.takeIf { it.isNotBlank() }
             transactionId = c.getString(3)?.takeIf { it.isNotBlank() }
+            threadId = c.getLongOrNull(4)?.takeIf { it > 0 }
             subscriptionId = when {
-                projection.size > 4 -> c.getInt(4).takeIf { it >= 0 }
+                projection.size > 5 -> c.getInt(5).takeIf { it >= 0 }
                 else -> null
             }
         }
 
-        // 2. Sender address (type 137 = FROM)
-        val addrUri = Uri.parse("content://mms/$mmsId/addr")
-        val sender = resolver.query(
-            addrUri,
-            arrayOf("address"),
-            "type = 137",
-            null, null
-        )?.use { c ->
-            if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
-        } ?: "unknown"
-
-        val recipients = resolver.query(
-            addrUri,
-            arrayOf("address"),
-            "type = $ADDR_TYPE_TO",
-            null, null,
-        )?.use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    c.getString(0)?.takeIf { it.isNotBlank() }?.let { add(it) }
-                }
-            }
-        }?.distinct()?.sorted() ?: emptyList()
+        // 2. Addresses: sender (FROM) and, for a group MMS, the rest of the
+        // conversation (TO + CC); the device's own number is usually among them.
+        val addresses = readAddresses(resolver, mmsId)
+        val sender = addresses.from.firstOrNull() ?: "unknown"
+        val recipients = normalizeAddresses(addresses.to, sender)
+        val ccRecipients = normalizeAddresses(addresses.cc, sender)
 
         // 3. Parts (body text + attachment metadata)
         val partUri = Uri.parse("content://mms/$mmsId/part")
@@ -197,10 +192,70 @@ object MmsContentReader {
             subscriptionId = subscriptionId,
             textOmitted = textOmitted,
             recipients = recipients,
+            ccRecipients = ccRecipients,
             messageId = messageId,
             transactionId = transactionId,
+            threadId = threadId,
         )
     }
+
+    private data class MmsAddresses(
+        val from: List<String>,
+        val to: List<String>,
+        val cc: List<String>,
+    )
+
+    /**
+     * Reads every address of an MMS in one query, grouped by type
+     * (137 = FROM, 151 = TO, 130 = CC). Blanks and the framework's
+     * `insert-address-token` placeholder are dropped. A failed query is logged
+     * and yields no addresses.
+     */
+    private fun readAddresses(resolver: ContentResolver, mmsId: Long): MmsAddresses {
+        val addrUri = Uri.parse("content://mms/$mmsId/addr")
+        val byType = mutableMapOf<Int, MutableList<String>>()
+        try {
+            resolver.query(
+                addrUri,
+                arrayOf("address", "type"),
+                "type IN ($ADDR_TYPE_FROM, $ADDR_TYPE_TO, $ADDR_TYPE_CC)",
+                null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val address = c.getString(0)?.trim()
+                    if (address.isNullOrEmpty()) continue
+                    if (address.equals(ADDRESS_TOKEN, ignoreCase = true)) continue
+                    byType.getOrPut(c.getInt(1)) { mutableListOf() }.add(address)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read MMS addresses from $addrUri", e)
+        }
+
+        return MmsAddresses(
+            from = byType[ADDR_TYPE_FROM].orEmpty(),
+            to = byType[ADDR_TYPE_TO].orEmpty(),
+            cc = byType[ADDR_TYPE_CC].orEmpty(),
+        )
+    }
+
+    /**
+     * One address class (TO or CC) other than the sender: trimmed, deduped
+     * and sorted. Called per class so the TO set stays the digest identity
+     * and CC never enters it.
+     */
+    private fun normalizeAddresses(addresses: List<String>, sender: String): List<String> =
+        addresses
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != sender }
+            .distinct()
+            .sorted()
+
+    private const val TAG = "MmsContentReader"
+    private const val ADDRESS_TOKEN = "insert-address-token"
+    private const val ADDR_TYPE_FROM = 137
+    private const val ADDR_TYPE_TO = 151
+    private const val ADDR_TYPE_CC = 130
 
     private fun readPartSize(resolver: ContentResolver, partId: Long, dataPath: String?): Long? {
         val sizeFromProvider = try {
