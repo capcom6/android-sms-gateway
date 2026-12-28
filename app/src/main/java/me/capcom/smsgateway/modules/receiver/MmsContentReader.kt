@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
+import androidx.core.database.getLongOrNull
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.Date
@@ -20,6 +22,8 @@ object MmsContentReader {
         val attachments: List<MmsAttachment>,
         val subscriptionId: Int?,
         val textOmitted: Boolean = false,
+        val recipients: List<String> = emptyList(),
+        val threadId: Long? = null,
     )
 
     data class MmsAttachment(
@@ -57,7 +61,7 @@ object MmsContentReader {
 
         // 1. Message-level fields
         val mmsUri = Uri.parse("content://mms/$mmsId")
-        val projection = mutableListOf("sub", "date")
+        val projection = mutableListOf("sub", "date", "thread_id")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             projection += "sub_id"
         }
@@ -71,27 +75,27 @@ object MmsContentReader {
         val subject: String?
         val date: Date
         val subscriptionId: Int?
+        val threadId: Long?
         mmsCursor.use { c ->
             if (!c.moveToFirst()) return null
             subject = recoverSubjectEncoding(c.getString(0))
             // MMS dates are in seconds, not milliseconds
             date = Date(c.getLong(1) * 1000)
+            threadId = c.getLongOrNull(2)?.takeIf { it > 0 }
             subscriptionId = when {
-                projection.size > 2 -> c.getInt(2).takeIf { it >= 0 }
+                projection.size > 3 -> c.getInt(3).takeIf { it >= 0 }
                 else -> null
             }
         }
 
-        // 2. Sender address (type 137 = FROM)
-        val addrUri = Uri.parse("content://mms/$mmsId/addr")
-        val sender = resolver.query(
-            addrUri,
-            arrayOf("address"),
-            "type = 137",
-            null, null
-        )?.use { c ->
-            if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
-        } ?: "unknown"
+        // 2. Addresses: sender (FROM) and, for a group MMS, the rest of the
+        // conversation (TO + CC); the device's own number is usually among them.
+        val addresses = readAddresses(resolver, mmsId)
+        val sender = addresses.from.firstOrNull() ?: "unknown"
+        val recipients = (addresses.to + addresses.cc)
+            .filter { it != sender }
+            .distinct()
+            .sorted()
 
         // 3. Parts (body text + attachment metadata)
         val partUri = Uri.parse("content://mms/$mmsId/part")
@@ -172,8 +176,56 @@ object MmsContentReader {
             attachments = attachments,
             subscriptionId = subscriptionId,
             textOmitted = textOmitted,
+            recipients = recipients,
+            threadId = threadId,
         )
     }
+
+    private data class MmsAddresses(
+        val from: List<String>,
+        val to: List<String>,
+        val cc: List<String>,
+    )
+
+    /**
+     * Reads every address of an MMS in one query, grouped by type
+     * (137 = FROM, 151 = TO, 130 = CC). Blanks and the framework's
+     * `insert-address-token` placeholder are dropped. A failed query is logged
+     * and yields no addresses.
+     */
+    private fun readAddresses(resolver: ContentResolver, mmsId: Long): MmsAddresses {
+        val addrUri = Uri.parse("content://mms/$mmsId/addr")
+        val byType = mutableMapOf<Int, MutableList<String>>()
+        try {
+            resolver.query(
+                addrUri,
+                arrayOf("address", "type"),
+                "type IN ($ADDR_TYPE_FROM, $ADDR_TYPE_TO, $ADDR_TYPE_CC)",
+                null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val address = c.getString(0)?.trim()
+                    if (address.isNullOrEmpty()) continue
+                    if (address.equals(ADDRESS_TOKEN, ignoreCase = true)) continue
+                    byType.getOrPut(c.getInt(1)) { mutableListOf() }.add(address)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read MMS addresses from $addrUri", e)
+        }
+
+        return MmsAddresses(
+            from = byType[ADDR_TYPE_FROM].orEmpty(),
+            to = byType[ADDR_TYPE_TO].orEmpty(),
+            cc = byType[ADDR_TYPE_CC].orEmpty(),
+        )
+    }
+
+    private const val TAG = "MmsContentReader"
+    private const val ADDRESS_TOKEN = "insert-address-token"
+    private const val ADDR_TYPE_FROM = 137
+    private const val ADDR_TYPE_TO = 151
+    private const val ADDR_TYPE_CC = 130
 
     private fun readPartSize(resolver: ContentResolver, partId: Long, dataPath: String?): Long? {
         val sizeFromProvider = try {

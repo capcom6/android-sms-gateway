@@ -217,7 +217,9 @@ class MmsContentObserver : KoinComponent {
                     },
                     msg.sender,
                     msg.date,
-                    msg.subscriptionId
+                    msg.subscriptionId,
+                    recipients = msg.recipients,
+                    threadId = msg.threadId,
                 ),
                 true,
             )

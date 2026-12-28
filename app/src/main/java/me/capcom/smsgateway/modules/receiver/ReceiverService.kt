@@ -223,6 +223,8 @@ class ReceiverService : KoinComponent {
                     )
                 },
                 receivedAt = message.date,
+                recipients = message.recipients,
+                threadId = message.threadId?.toString(),
             )
         }
     }
@@ -397,7 +399,9 @@ class ReceiverService : KoinComponent {
                     },
                     address = message.sender,
                     date = message.date,
-                    subscriptionId = message.subscriptionId
+                    subscriptionId = message.subscriptionId,
+                    recipients = message.recipients,
+                    threadId = message.threadId,
                 )
 
                 val inlineBytes = inboxMessage.attachments.sumOf { it.data?.length?.toLong() ?: 0L }
@@ -445,6 +449,8 @@ class ReceiverService : KoinComponent {
             address = address,
             date = date,
             subscriptionId = subscriptionId,
+            recipients = recipients,
+            threadId = threadId,
         )
     }
 
