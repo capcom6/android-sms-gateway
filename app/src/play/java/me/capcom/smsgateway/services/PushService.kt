@@ -25,7 +25,10 @@ class PushService : FirebaseMessagingService(), KoinComponent {
     override fun onRegistered(installationId: String) {
         if (gatewaySettings.notificationChannel == GatewaySettings.NotificationChannel.SSE_ONLY) {
             Log.d(this.javaClass.name, "FID registration ignored: SSE_ONLY channel configured")
-            RegistrationWorker.start(this@PushService, null)
+            // An empty token clears any FCM token stored server-side; a null
+            // token would leave it in place, and the server would keep routing
+            // cloud commands to push instead of SSE.
+            RegistrationWorker.start(this@PushService, "")
             return
         }
 
@@ -89,7 +92,10 @@ class PushService : FirebaseMessagingService(), KoinComponent {
                     module = PushService::class.java.simpleName,
                     message = "FCM registration skipped: SSE_ONLY channel configured"
                 )
-                RegistrationWorker.start(context, null)
+                // An empty token clears any FCM token stored server-side; a
+                // null token would leave it in place, and the server would
+                // keep routing cloud commands to push instead of SSE.
+                RegistrationWorker.start(context, "")
                 return
             }
 
@@ -99,7 +105,26 @@ class PushService : FirebaseMessagingService(), KoinComponent {
                 module = PushService::class.java.simpleName,
                 message = "FCM registration started"
             )
-            FirebaseMessaging.getInstance().register()
+            val registerTask = try {
+                FirebaseMessaging.getInstance().register()
+            } catch (e: IllegalStateException) {
+                // play build without google-services.json: no default
+                // FirebaseApp, so FCM is unavailable. Register with an empty
+                // token — the server clears the stored token for it, and then
+                // delivers commands over the SSE transport.
+                logger.insert(
+                    priority = LogEntry.Priority.ERROR,
+                    module = PushService::class.java.simpleName,
+                    message = "Firebase is not initialized, falling back to the SSE transport",
+                    mapOf("error" to e.toString())
+                )
+                // An empty token clears the stored token server-side; null
+                // would mean "leave unchanged", keeping a stale FCM token
+                // that blocks SSE delivery.
+                RegistrationWorker.start(context, "")
+                return
+            }
+            registerTask
                 .addOnCompleteListener { task ->
                     if (!task.isSuccessful || task.isCanceled) {
                         logger.insert(

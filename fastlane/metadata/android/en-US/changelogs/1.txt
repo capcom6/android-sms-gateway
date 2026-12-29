@@ -1,0 +1,3 @@
+First F-Droid flavor release: fdroid build without proprietary Google dependencies, and cloud commands delivered over SSE transport.
+
+Fixed: cloud commands are no longer lost when the notification channel is pinned to SSE_ONLY - the FCM token stored on the server is cleared, so delivery switches to the SSE transport.

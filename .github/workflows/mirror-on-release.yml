@@ -1,0 +1,244 @@
+name: Mirror on release
+
+# OWNER SETUP (one-time, before the first v* tag push):
+#   1. Create an EMPTY public GitLab project: android-sms-gateway/android-app
+#      (https://gitlab.com/android-sms-gateway/android-app). Empty = no files/commits.
+#   2. In that project: Settings > Access Tokens -> create a project access
+#      token with the write_repository scope. Store it as the GitHub Actions
+#      SECRET named GITLAB_MIRROR_TOKEN (repo Settings > Secrets and variables
+#      > Actions). This workflow never echoes it; GitHub masks it in logs.
+#   3. Optional: if the mirror host/path differ from the defaults below, set
+#      repo VARIABLES GITLAB_MIRROR_HOST / GITLAB_MIRROR_PATH (Settings >
+#      Secrets and variables > Actions > Variables).
+#   4. The first run happens at the next v* tag push. Verify afterwards:
+#      the mirror has the bot tag commit with filled versions, then the
+#      fdroiddata MR (plan task T12, owner-gated) points Builds.commit at it.
+#
+# Model (plan 20260915-fdroid-finalization, owner decision 2026-12-25):
+# GitHub source keeps placeholder versions. On a v* tag push this job creates
+# ONE bot commit with filled versionName/versionCode (runs ONLY here) and
+# pushes master + that bot commit as the tag ref to the GitLab mirror.
+# The mirror carries only master + bot-filled release tags by design; other
+# branches stay GitHub-only, and pre-existing GitHub tags are intentionally
+# not mirrored (they carry placeholder versionCode 1).
+# F-Droid builds from the mirror; its update lag is accepted, and
+# checkupdates opens fdroiddata MRs automatically thereafter.
+#
+# Monotonicity is enforced against the highest filled versionCode across
+# ALL published MIRROR tags, never against the greatest-version mirror tag
+# nor the previous GitHub tag: a delayed rerun of an older release must not
+# mint a code that a newer release published the same day also mints, and
+# pre-static-era GitHub tags carry placeholder versionCode 1. Out-of-order
+# tags are rejected outright. Floor 1652 = last Play upload code (v1.80.4);
+# it applies only while the mirror has no vX.Y.Z tags yet.
+#
+# Reruns are no-op successes: if the mirror tag already exists with the
+# same versionName, the fill/commit/push steps are skipped (master was
+# already pushed in the original run; the tag push is last, so nothing is
+# lost by skipping).
+#
+# Trigger is tag push ONLY. Creating a GitHub Release in the UI pushes the
+# tag, which fires this workflow exactly once. Do NOT add a release-event
+# trigger here - it would double-run.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Shared group serializes every mirror run so the ls-remote monotonicity
+  # read and subsequent push are atomic w.r.t. other tag runs.
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # actions/checkout of a tag push leaves HEAD detached with only
+      # remote-tracking refs (origin/*), no local branch refs - so the
+      # master push would match nothing. Materialize the local master
+      # ref from origin BEFORE the bot commit exists, and assert the
+      # fetch does not move detached HEAD (it must not: only refs move).
+      - name: Materialize local master ref
+        run: |
+          set -euo pipefail
+          HEAD_BEFORE=$(git rev-parse HEAD)
+          git fetch origin '+refs/heads/master:refs/heads/master'
+          HEAD_AFTER=$(git rev-parse HEAD)
+          if [ "$HEAD_BEFORE" != "$HEAD_AFTER" ]; then
+            echo "::error::git fetch moved HEAD ($HEAD_BEFORE -> $HEAD_AFTER); refusing to continue."
+            exit 1
+          fi
+          echo "HEAD unchanged by fetch: $HEAD_AFTER"
+          echo "Local branch refs now present:"
+          git for-each-ref --format='  %(refname) %(objectname:short)' refs/heads/
+
+      # Rerun check first (existing mirror tag with matching NAME = no-op
+      # success), then monotonicity against the last published mirror tag.
+      # Scratch refs (refs/mirror-existing, refs/mirror-prev) are local
+      # fetch targets only; the push step's explicit refspecs never push them.
+      - name: Compute filled version
+        id: ver
+        env:
+          GITLAB_HOST: ${{ vars.GITLAB_MIRROR_HOST || 'gitlab.com' }}
+          GITLAB_PATH: ${{ vars.GITLAB_MIRROR_PATH || 'android-sms-gateway/android-app' }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          NAME="${TAG#v}"
+          if ! echo "$NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag '$TAG' does not match vX.Y.Z (name part '$NAME'); refusing to mirror."
+            exit 1
+          fi
+          CODE=$(python3 -c "from datetime import date; print((date.today()-date(2022,6,15)).days)")
+          OLDCODE=$(grep -E '^[[:space:]]*versionCode' app/build.gradle | grep -oE '[0-9]+' | head -n1)
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::GitLab mirror token secret is not set; see workflow header setup steps."
+            exit 1
+          fi
+          echo "::add-mask::$GITLAB_TOKEN"
+          REMOTE="https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_PATH}.git"
+
+          # RERUN CHECK FIRST: a rerun after a successful publish must be a
+          # no-op success, not a new bot commit whose non-force tag push is
+          # rejected. already_published=true makes the fill/push steps skip.
+          if ! EXISTING_SHA=$(git ls-remote "$REMOTE" "refs/tags/${TAG}" | awk -v ref="refs/tags/${TAG}" '$2==ref{print $1; exit}'); then
+            echo "::error::Cannot read refs from the GitLab mirror for $TAG; refusing to mirror blind."
+            exit 1
+          fi
+          if [ -n "$EXISTING_SHA" ]; then
+            git fetch "$REMOTE" "+refs/tags/${TAG}:refs/mirror-existing"
+            EXIST_COMMIT=$(git rev-parse "refs/mirror-existing^{commit}")
+            EXIST_NAME=$(git show "refs/mirror-existing:app/build.gradle" | grep -E '^[[:space:]]*versionName' | grep -oE '"[^"]+"' | head -n1 | tr -d '"' || true)
+            EXIST_CODE=$(git show "refs/mirror-existing:app/build.gradle" | grep -E '^[[:space:]]*versionCode' | grep -oE '[0-9]+' | head -n1 || true)
+            if [ -z "$EXIST_NAME" ] || [ -z "$EXIST_CODE" ]; then
+              echo "::error::Mirror tag $TAG exists ($EXIST_COMMIT) but its app/build.gradle versionName/versionCode is unparseable; refusing to guess."
+              exit 1
+            fi
+            if [ "$EXIST_NAME" != "$NAME" ]; then
+              echo "::error::Mirror tag $TAG already exists with versionName '$EXIST_NAME' != computed '$NAME'; refusing to overwrite."
+              exit 1
+            fi
+            echo "Already published: mirror tag $TAG -> $EXIST_COMMIT (versionName $EXIST_NAME versionCode $EXIST_CODE); rerun no-op, skipping fill/commit/push."
+            {
+              echo "tag=$TAG"
+              echo "name=$NAME"
+              echo "code=$CODE"
+              echo "oldcode=$OLDCODE"
+              echo "already_published=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # MONOTONICITY vs MIRROR: PREVCODE is the highest filled
+          # versionCode across ALL existing mirror vX.Y.Z tags, excluding
+          # this TAG - never the code of the greatest-version tag alone.
+          # A delayed rerun of an older release (v1.81.2 after v1.82.0
+          # already published today) must compare against the maximum,
+          # or it mints the same code v1.82.1 will mint that day and
+          # Android/F-Droid cannot treat it as a newer update; such
+          # out-of-order tags are rejected outright below.
+          # Floor PREVCODE=1652 (last Play upload, v1.80.4) only while the
+          # mirror has no vX.Y.Z tags yet.
+          if ! ALL_TAGS=$(git ls-remote --tags "$REMOTE"); then
+            echo "::error::Cannot list tags on the GitLab mirror; refusing to mirror blind."
+            exit 1
+          fi
+          MIRROR_TAGS=$(printf '%s\n' "$ALL_TAGS" | awk '{print $2}' | sed 's|^refs/tags/||; s/\^{}$//' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -v -x "$TAG" | sort -V | uniq || true)
+          PREVCODE=1652
+          if [ -n "$MIRROR_TAGS" ]; then
+            PREVCODE=0
+            while IFS= read -r MIRROR_TAG; do
+              [ -z "$MIRROR_TAG" ] && continue
+              git fetch -q "$REMOTE" "+refs/tags/${MIRROR_TAG}:refs/mirror-prev"
+              RAW=$(git show "refs/mirror-prev:app/build.gradle" | grep -E '^[[:space:]]*versionCode' | grep -oE '[0-9]+' | head -n1 || true)
+              if [ -z "$RAW" ]; then
+                echo "::error::Existing mirror tag $MIRROR_TAG has no parseable versionCode; refusing to mirror."
+                exit 1
+              fi
+              if [ "$RAW" -lt 1000 ]; then
+                echo "::error::Existing mirror tag $MIRROR_TAG has placeholder versionCode $RAW (< 1000); refusing to mirror."
+                exit 1
+              fi
+              if [ "$RAW" -gt "$PREVCODE" ]; then
+                PREVCODE="$RAW"
+              fi
+            done <<< "$MIRROR_TAGS"
+            echo "Highest published mirror versionCode: $PREVCODE; effective PREVCODE=$PREVCODE"
+            # REJECT OUT-OF-ORDER TAGS: mirror in strict version order.
+            HIGHEST_TAG=$(printf '%s\n' "$MIRROR_TAGS" | tail -n 1)
+            if [ "$(printf '%s\n%s\n' "$HIGHEST_TAG" "$TAG" | sort -V | tail -n 1)" != "$TAG" ]; then
+              echo "::error::Refusing to mirror $TAG out of order: mirror already has $HIGHEST_TAG. Out-of-order releases are not mirrored (see header)."
+              exit 1
+            fi
+          else
+            echo "Mirror has no vX.Y.Z tags yet; PREVCODE floor = 1652 (last Play upload code, v1.80.4)"
+          fi
+          if [ "$CODE" -le "$PREVCODE" ]; then
+            echo "::error::Computed versionCode $CODE is not > previous mirror versionCode $PREVCODE; refusing to mirror."
+            exit 1
+          fi
+          echo "TAG=$TAG NAME=$NAME CODE=$CODE PREVCODE=$PREVCODE OLDCODE=$OLDCODE"
+          {
+            echo "tag=$TAG"
+            echo "name=$NAME"
+            echo "code=$CODE"
+            echo "oldcode=$OLDCODE"
+            echo "already_published=false"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Fill version and commit
+        if: success() && steps.ver.outputs.already_published != 'true'
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          NAME: ${{ steps.ver.outputs.name }}
+          CODE: ${{ steps.ver.outputs.code }}
+          OLDCODE: ${{ steps.ver.outputs.oldcode }}
+        run: |
+          set -euo pipefail
+          sed -i "s/versionName.*/versionName \"$NAME\"/" app/build.gradle
+          sed -i "s/versionCode.*/versionCode $CODE/" app/build.gradle
+          CHANGELOG_DIR="fastlane/metadata/android/en-US/changelogs"
+          if [ -f "$CHANGELOG_DIR/$OLDCODE.txt" ] && [ ! -f "$CHANGELOG_DIR/$CODE.txt" ]; then
+            git mv "$CHANGELOG_DIR/$OLDCODE.txt" "$CHANGELOG_DIR/$CODE.txt"
+          elif [ ! -f "$CHANGELOG_DIR/$OLDCODE.txt" ]; then
+            echo "::warning::No changelog file for old versionCode $OLDCODE; continuing without rename."
+          else
+            echo "Changelog $CODE.txt already exists; leaving $OLDCODE.txt untouched."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle fastlane/
+          if git diff --cached --quiet; then
+            echo "::error::Bot commit would be empty; refusing to mirror."
+            exit 1
+          fi
+          git commit -m "[mirror] release $TAG" -m "Filled versionName/versionCode for F-Droid mirror build. see #165"
+          git show --stat --oneline HEAD | head -n 20
+
+      - name: Push master and bot tag to GitLab mirror
+        if: success() && steps.ver.outputs.already_published != 'true'
+        env:
+          GITLAB_HOST: ${{ vars.GITLAB_MIRROR_HOST || 'gitlab.com' }}
+          GITLAB_PATH: ${{ vars.GITLAB_MIRROR_PATH || 'android-sms-gateway/android-app' }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::GitLab mirror token secret is not set; see workflow header setup steps."
+            exit 1
+          fi
+          echo "::add-mask::$GITLAB_TOKEN"
+          REMOTE="https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_PATH}.git"
+          git push "$REMOTE" 'refs/heads/master:refs/heads/master'
+          git push "$REMOTE" "HEAD:refs/tags/${TAG}"
