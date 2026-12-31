@@ -9,6 +9,7 @@ import android.view.View
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.capcom.smsgateway.R
 import me.capcom.smsgateway.modules.device.DeviceService
@@ -58,18 +59,25 @@ class DeviceSettingsFragment : BasePreferenceFragment() {
     }
 
     private fun rotateEncryptionKey() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val progressBar = activity?.findViewById<View>(R.id.progressBar)
             try {
-                requireActivity().findViewById<View>(R.id.progressBar).isVisible = true
+                progressBar?.isVisible = true
 
                 deviceService.rotateKey()
                 refreshFingerprintSummary()
 
-                showToast(R.string.key_rotated_successfully)
+                if (isAdded) {
+                    showToast(R.string.key_rotated_successfully)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                showToast(getString(R.string.key_rotation_failed, e.message))
+                if (isAdded) {
+                    showToast(getString(R.string.key_rotation_failed, e.message))
+                }
             } finally {
-                requireActivity().findViewById<View>(R.id.progressBar).isVisible = false
+                progressBar?.isVisible = false
             }
         }
     }
