@@ -42,6 +42,7 @@ class WebHookEventTest {
             "sms:received" to WebHookEvent.SmsReceived,
             "sms:batch:received" to WebHookEvent.SmsBatchReceived,
             "sms:sent" to WebHookEvent.SmsSent,
+            "message:device-sent" to WebHookEvent.MessageDeviceSent,
             "sms:delivered" to WebHookEvent.SmsDelivered,
             "sms:failed" to WebHookEvent.SmsFailed,
             "system:ping" to WebHookEvent.SystemPing,
