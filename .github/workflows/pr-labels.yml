@@ -13,6 +13,8 @@ jobs:
       # step 1: checkout repository code
       - name: Checkout code into workspace directory
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # step 2: remove specific labels
       - name: Remove specific labels
