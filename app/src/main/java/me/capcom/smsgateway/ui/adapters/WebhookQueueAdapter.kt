@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import me.capcom.smsgateway.R
 import me.capcom.smsgateway.databinding.ItemWebhookQueueBinding
 import me.capcom.smsgateway.modules.webhooks.db.WebhookQueueEntity
+import me.capcom.smsgateway.ui.styles.labelRes
 import java.text.DateFormat
 import java.util.Date
 
@@ -20,7 +21,7 @@ class WebhookQueueAdapter(
         RecyclerView.ViewHolder(binding.root) {
         fun bind(item: WebhookQueueEntity) {
             binding.apply {
-                statusText.text = item.status.displayName
+                statusText.setText(item.status.labelRes)
                 urlText.text = item.url
                 retryText.text = binding.root.context.getString(
                     R.string.webhook_queue_retry_count_format,

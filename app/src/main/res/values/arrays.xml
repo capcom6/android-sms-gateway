@@ -45,6 +45,7 @@
         <item>العربية</item>
         <item>Русский</item>
         <item>中文</item>
+        <item>Magyar</item>
     </string-array>
     <string-array name="language_values">
         <item></item>
@@ -52,6 +53,7 @@
         <item>ar</item>
         <item>ru</item>
         <item>zh</item>
+        <item>hu</item>
     </string-array>
     <string-array name="rotation_intervals_titles">
         <item>@string/disabled</item>
