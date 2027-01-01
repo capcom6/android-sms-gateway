@@ -9,8 +9,13 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import com.google.gson.GsonBuilder
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.ServerResponseException
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.capcom.smsgateway.R
@@ -23,6 +28,7 @@ import me.capcom.smsgateway.modules.logs.db.LogEntry
 import me.capcom.smsgateway.modules.notifications.NotificationsService
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.io.IOException
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
@@ -39,13 +45,13 @@ class InboxUploadWorker(
 
     companion object {
         private const val BATCH_SIZE = 100
-        private const val MIN_BACKOFF_DELAY_MS = 5000L
+        private const val MIN_BACKOFF_DELAY_MS = WorkRequest.MIN_BACKOFF_MILLIS
         private const val WORK_NAME = "inbox_upload_processor"
 
         fun start(context: Context) {
             val request = OneTimeWorkRequestBuilder<InboxUploadWorker>()
                 .setBackoffCriteria(
-                    BackoffPolicy.LINEAR,
+                    BackoffPolicy.EXPONENTIAL,
                     MIN_BACKOFF_DELAY_MS,
                     TimeUnit.MILLISECONDS
                 )
@@ -77,6 +83,16 @@ class InboxUploadWorker(
         return@withContext try {
             processPending()
             Result.success()
+        } catch (e: RetryableUploadException) {
+            logsSvc.insert(
+                LogEntry.Priority.WARN,
+                MODULE_NAME,
+                "Inbox upload deferred for retry: ${e.cause?.message}",
+                mapOf("error" to e.toString()),
+            )
+            Result.retry()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logsSvc.insert(
                 LogEntry.Priority.ERROR,
@@ -105,7 +121,10 @@ class InboxUploadWorker(
         try {
             gatewayService.uploadInbox(messages)
             repository.complete(ids)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (e.isRetryable()) throw RetryableUploadException(e)
             if (entities.size == 1) {
                 logsSvc.insert(
                     LogEntry.Priority.ERROR,
@@ -120,6 +139,21 @@ class InboxUploadWorker(
                 uploadRecursive(entities.subList(mid, entities.size))
             }
         }
+    }
+
+    /**
+     * Retryable = the server may accept the same payload later: rate limited
+     * (429), request timeout (408), any 5xx, or a transport failure. All
+     * other failures are permanent for this payload and follow the existing
+     * split-to-isolate-then-drop path in [uploadRecursive].
+     */
+    private fun Exception.isRetryable(): Boolean = when (this) {
+        is ClientRequestException -> response.status == HttpStatusCode.TooManyRequests ||
+            response.status == HttpStatusCode.RequestTimeout
+
+        is ServerResponseException -> true
+        is IOException -> true
+        else -> false
     }
 
     private fun buildMessage(entity: InboxUploadEntity): GatewayApi.InboxMessage {
@@ -147,6 +181,13 @@ class InboxUploadWorker(
             attachments = attachments,
         )
     }
+
+    /**
+     * Aborts the current run without completing (deleting) any queued rows,
+     * so the whole pending set is retried on the next WorkManager attempt.
+     * Thrown only from [uploadRecursive] for retryable failures.
+     */
+    private class RetryableUploadException(cause: Exception) : Exception(cause)
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notification = notificationsSvc.makeNotification(
