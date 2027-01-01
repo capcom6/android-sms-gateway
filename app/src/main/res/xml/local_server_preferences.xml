@@ -9,6 +9,38 @@
             app:title="@string/port"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
+    <PreferenceCategory app:title="@string/https">
+        <SwitchPreference
+            app:defaultValue="false"
+            app:icon="@drawable/ic_password"
+            app:key="localserver.HTTPS"
+            app:summary="@string/https_summary"
+            app:title="@string/https" />
+        <Preference
+            app:icon="@drawable/ic_password"
+            app:key="transient.certificate_fingerprint"
+            app:persistent="false"
+            app:title="@string/certificate_fingerprint" />
+        <Preference
+            app:icon="@drawable/ic_timer"
+            app:isPreferenceVisible="false"
+            app:key="transient.certificate_expiry"
+            app:persistent="false"
+            app:title="@string/certificate_expiry" />
+        <Preference
+            app:icon="@drawable/ic_server"
+            app:isPreferenceVisible="false"
+            app:key="transient.certificate_warning"
+            app:persistent="false"
+            app:selectable="false"
+            app:title="@string/certificate_address_missing" />
+        <Preference
+            app:icon="@drawable/ic_autorenew"
+            app:key="transient.certificate_regenerate"
+            app:persistent="false"
+            app:summary="@string/certificate_regenerate_summary"
+            app:title="@string/certificate_regenerate" />
+    </PreferenceCategory>
     <PreferenceCategory app:title="@string/credentials">
         <EditTextPreference
             app:enableCopying="true"

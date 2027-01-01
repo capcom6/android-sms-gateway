@@ -18,6 +18,9 @@ class LocalServerSettings(
     val port: Int
         get() = storage.get<Int>(PORT) ?: 8080
 
+    val https: Boolean
+        get() = storage.get<Boolean>(HTTPS) ?: false
+
     val username: String
         get() = storage.get<String?>(USERNAME)
             ?: "sms"
@@ -55,6 +58,7 @@ class LocalServerSettings(
 
         private const val DEVICE_ID = "DEVICE_ID"
         private const val PORT = "PORT"
+        private const val HTTPS = "HTTPS"
         private const val USERNAME = "USERNAME"
         private const val PASSWORD = "PASSWORD"
         private const val JWT_SECRET = "JWT_SECRET"
