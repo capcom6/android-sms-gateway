@@ -5,6 +5,7 @@ import android.os.Build
 import android.provider.Telephony
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import me.capcom.smsgateway.domain.WebhookDelivery
 import me.capcom.smsgateway.helpers.SubscriptionsHelper
@@ -77,7 +78,7 @@ class ReceiverService : KoinComponent {
 
         when (webhookDelivery) {
             WebhookDelivery.Batch -> {
-                val payloads = messages.mapNotNull { saveAndBuildPayload(context, it) }
+                val payloads = messages.mapNotNull { saveAndBuildPayload(context, it)?.payload }
                 emitBatchWebhooks(context, payloads)
             }
 
@@ -99,7 +100,12 @@ class ReceiverService : KoinComponent {
     }
 
 
-    fun process(context: Context, message: InboxMessage, triggerWebhooks: Boolean) {
+    /**
+     * Returns the gateway upload enqueue job (null when no upload was
+     * launched) so a broadcast receiver can keep the process alive with
+     * `goAsync()` until the upload row is persisted.
+     */
+    fun process(context: Context, message: InboxMessage, triggerWebhooks: Boolean): Job? {
         logsService.insert(
             LogEntry.Priority.DEBUG,
             MODULE_NAME,
@@ -111,25 +117,27 @@ class ReceiverService : KoinComponent {
             )
         )
 
-        val payload = saveAndBuildPayload(context, message)
+        val result = saveAndBuildPayload(context, message)
 
-        if (payload != null && triggerWebhooks) {
-            webHooksService.emit(context, payload.first, payload.second)
+        if (result?.payload != null && triggerWebhooks) {
+            webHooksService.emit(context, result.payload.first, result.payload.second)
         }
 
-        if (payload != null) {
+        if (result?.payload != null) {
             logsService.insert(
                 LogEntry.Priority.DEBUG,
                 MODULE_NAME,
                 "ReceiverService::process - message processed",
             )
         }
+
+        return result?.uploadJob
     }
 
     private fun saveAndBuildPayload(
         context: Context,
         message: InboxMessage
-    ): Pair<WebHookEvent, Any>? {
+    ): ProcessResult? {
         val simSlotIndex = message.subscriptionId?.let {
             SubscriptionsHelper.getSimSlotIndex(context, it)
         }
@@ -145,7 +153,7 @@ class ReceiverService : KoinComponent {
         // (type, message_id) while pending, and the server dedupes on
         // (ext_id, device_id) via ON CONFLICT DO NOTHING — so this only
         // costs a redundant upload attempt for already-uploaded messages.
-        try {
+        val uploadJob = try {
             gatewayService.enqueueInboxMessage(
                 context,
                 message,
@@ -164,6 +172,7 @@ class ReceiverService : KoinComponent {
                     "stackTrace" to e.stackTraceToString(),
                 )
             )
+            null
         }
 
         if (incomingMessagesService.isMessageProcessed(message)) {
@@ -177,12 +186,12 @@ class ReceiverService : KoinComponent {
                     "subscriptionId" to message.subscriptionId,
                 )
             )
-            return null
+            return ProcessResult(uploadJob, null)
         }
 
         val incoming = incomingMessagesService.save(message)
 
-        return when (message) {
+        val payload = when (message) {
             is InboxMessage.Text -> WebHookEvent.SmsReceived to SmsEventPayload.SmsReceived(
                 messageId = incoming.id,
                 message = message.text,
@@ -232,7 +241,14 @@ class ReceiverService : KoinComponent {
                 receivedAt = message.date,
             )
         }
+
+        return ProcessResult(uploadJob, payload)
     }
+
+    private data class ProcessResult(
+        val uploadJob: Job?,
+        val payload: Pair<WebHookEvent, Any>?,
+    )
 
     private fun emitBatchWebhooks(
         context: Context,

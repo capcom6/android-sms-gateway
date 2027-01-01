@@ -60,11 +60,18 @@ class MessagesReceiver : BroadcastReceiver(), KoinComponent {
             }
         }
 
-        receiverSvc.process(
+        // Keep the process alive until the gateway upload enqueue commits;
+        // without goAsync() a cold-started process (autostart off) may be
+        // killed right after onReceive returns, losing the upload.
+        val uploadJob = receiverSvc.process(
             context,
             inboxMessage,
             true,
         )
+        if (uploadJob != null) {
+            val pendingResult = goAsync()
+            uploadJob.invokeOnCompletion { pendingResult.finish() }
+        }
     }
 
     companion object {

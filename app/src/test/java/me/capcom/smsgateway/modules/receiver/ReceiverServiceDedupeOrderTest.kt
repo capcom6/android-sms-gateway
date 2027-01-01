@@ -4,7 +4,10 @@ import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Job
 import me.capcom.smsgateway.modules.gateway.GatewayService
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import me.capcom.smsgateway.modules.incoming.IncomingMessagesService
 import me.capcom.smsgateway.modules.incoming.db.IncomingMessage
 import me.capcom.smsgateway.modules.logs.LogsService
@@ -72,9 +75,15 @@ class ReceiverServiceDedupeOrderTest {
     @Test
     fun `duplicate still enqueues to cloud but skips local save and webhook`() {
         val message = textMessage()
+        val uploadJob = mockk<Job>(relaxed = true)
         every { incomingService.isMessageProcessed(message) } returns true
+        every {
+            gatewayService.enqueueInboxMessage(
+                context, message, message.address, null, null, message.date,
+            )
+        } returns uploadJob
 
-        service.process(context, message, triggerWebhooks = true)
+        assertSame(uploadJob, service.process(context, message, triggerWebhooks = true))
 
         verify(exactly = 1) {
             gatewayService.enqueueInboxMessage(
@@ -103,5 +112,18 @@ class ReceiverServiceDedupeOrderTest {
         }
         verify(exactly = 1) { incomingService.save(message) }
         verify(exactly = 1) { webHooksService.emit(context, any(), any()) }
+    }
+
+    @Test
+    fun `process returns null when no upload was launched`() {
+        val message = textMessage()
+        every { incomingService.isMessageProcessed(message) } returns true
+        every {
+            gatewayService.enqueueInboxMessage(
+                context, message, message.address, null, null, message.date,
+            )
+        } returns null
+
+        assertNull(service.process(context, message, triggerWebhooks = true))
     }
 }
