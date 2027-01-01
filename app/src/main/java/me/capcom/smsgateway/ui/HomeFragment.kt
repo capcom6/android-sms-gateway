@@ -244,12 +244,14 @@ class HomeFragment : Fragment() {
                     )
                 )
 
+                val scheme = if (localServerSettings.https) "https://" else ""
+
                 binding.textLocalIP.text = event.localIP?.let {
                     makeCopyableLink(
                         Html.fromHtml(
                             getString(
                                 R.string.settings_local_address_is,
-                                event.localIP,
+                                scheme + event.localIP,
                                 localServerSettings.port
                             )
                         )
@@ -262,7 +264,7 @@ class HomeFragment : Fragment() {
                         Html.fromHtml(
                             getString(
                                 R.string.settings_public_address_is,
-                                event.publicIP,
+                                scheme + event.publicIP,
                                 localServerSettings.port
                             )
                         )

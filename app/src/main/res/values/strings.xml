@@ -56,6 +56,24 @@
     <string name="list_of_last_50_log_entries">List of last 50 log entries</string>
     <string name="listening_to_the_server_events">Listening to server events…</string>
     <string name="local_address">Local address</string>
+    <string name="https">HTTPS</string>
+    <string name="https_summary">Encrypt the local API with a self-signed certificate. Plain HTTP is
+        then refused.</string>
+    <string name="local_server_https_failed">Local server not started: HTTPS error, see logs</string>
+    <string name="certificate_fingerprint">Certificate SHA-256 fingerprint</string>
+    <string name="certificate_expiry">Certificate expires on</string>
+    <string name="certificate_not_created">Not created yet: created on first start with HTTPS</string>
+    <string name="certificate_unreadable">The certificate cannot be read. Regenerate it.</string>
+    <string name="certificate_address_missing">Address not in certificate</string>
+    <string name="certificate_address_missing_summary">%1$s is not in the certificate. Regenerate
+        the certificate.</string>
+    <string name="certificate_regenerate">Regenerate certificate</string>
+    <string name="certificate_regenerate_summary">Creates a new key for the current addresses</string>
+    <string name="confirm_regenerate_certificate">Are you sure you want to regenerate the
+        certificate? Clients that saved the old fingerprint or certificate will stop working. A
+        restart is required to apply the change.</string>
+    <string name="certificate_regenerated">Certificate regenerated, restart required</string>
+    <string name="certificate_regeneration_failed">Cannot regenerate the certificate</string>
     <string name="local_server_dotdotdot">Local Server…</string>
     <string name="local_sms_gateway_notifications">Local SMSGate notifications</string>
     <string name="local">Local</string>

@@ -2,14 +2,27 @@ package me.capcom.smsgateway.ui.settings
 
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.capcom.smsgateway.R
 import me.capcom.smsgateway.modules.localserver.LocalServerSettings
+import me.capcom.smsgateway.modules.localserver.tls.CertificateStore
+import me.capcom.smsgateway.modules.localserver.tls.CertificateStoreException
+import me.capcom.smsgateway.modules.localserver.tls.PrivateAddresses
+import me.capcom.smsgateway.modules.localserver.tls.ServerCertificate
+import me.capcom.smsgateway.modules.localserver.tls.missingAddresses
 import org.koin.android.ext.android.inject
+import java.text.DateFormat
 
 class LocalServerSettingsFragment : BasePreferenceFragment() {
     private val settings by inject<LocalServerSettings>()
+    private val certificateStore by inject<CertificateStore>()
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.local_server_preferences, rootKey)
@@ -24,6 +37,16 @@ class LocalServerSettingsFragment : BasePreferenceFragment() {
                     settings.regenerateJwtSecret()
                     showToast(getString(R.string.jwt_secret_regenerated))
                 }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            true
+        }
+
+        findPreference<Preference>("transient.certificate_regenerate")?.setOnPreferenceClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.certificate_regenerate)
+                .setMessage(R.string.confirm_regenerate_certificate)
+                .setPositiveButton(R.string.confirm) { _, _ -> regenerateCertificate() }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
             true
@@ -76,6 +99,78 @@ class LocalServerSettingsFragment : BasePreferenceFragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+
+        // the certificate may have been created by the server in the meantime
+        refreshCertificate()
+    }
+
+    private fun regenerateCertificate() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) { certificateStore.recreate() }
+                R.string.certificate_regenerated
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Cannot regenerate the certificate: ${e.javaClass.simpleName}")
+                R.string.certificate_regeneration_failed
+            }
+            showToast(message)
+            refreshCertificate()
+        }
+    }
+
+    private fun refreshCertificate() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            var certificate: ServerCertificate? = null
+            var unreadable = false
+            var missing = emptyList<String>()
+            withContext(Dispatchers.IO) {
+                try {
+                    certificate = certificateStore.load()
+                } catch (e: CertificateStoreException) {
+                    unreadable = true
+                }
+                certificate?.let {
+                    // only a hint: the screen stays usable if the interfaces cannot be listed
+                    missing = runCatching {
+                        missingAddresses(it.addresses, PrivateAddresses.list())
+                    }.getOrDefault(emptyList())
+                }
+            }
+            showCertificate(certificate, unreadable, missing)
+        }
+    }
+
+    private fun showCertificate(
+        certificate: ServerCertificate?,
+        unreadable: Boolean,
+        missing: List<String>,
+    ) {
+        findPreference<Preference>("transient.certificate_fingerprint")?.apply {
+            summary = certificate?.fingerprint ?: getString(
+                if (unreadable) R.string.certificate_unreadable
+                else R.string.certificate_not_created
+            )
+            isCopyingEnabled = certificate != null
+        }
+        findPreference<Preference>("transient.certificate_expiry")?.apply {
+            summary = certificate?.let {
+                DateFormat.getDateInstance(DateFormat.LONG).format(it.expiresAt)
+            }
+            isVisible = certificate != null
+        }
+        findPreference<Preference>("transient.certificate_warning")?.apply {
+            summary = getString(
+                R.string.certificate_address_missing_summary,
+                missing.joinToString()
+            )
+            isVisible = missing.isNotEmpty()
+        }
+    }
+
     override fun onDisplayPreferenceDialog(preference: Preference) {
         if (preference.key == "localserver.PORT"
             || preference.key == "localserver.JWT_TTL_SECONDS"
@@ -98,5 +193,9 @@ class LocalServerSettingsFragment : BasePreferenceFragment() {
         }
 
         super.onDisplayPreferenceDialog(preference)
+    }
+
+    private companion object {
+        const val TAG = "LocalServerSettings"
     }
 }

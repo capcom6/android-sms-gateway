@@ -261,6 +261,33 @@ The full API reference is available as interactive Swagger documentation at `htt
 
 The same Swagger page is published at <https://capcom6.github.io/android-sms-gateway/>, where the local-server entry resolves against the GitHub Pages origin. Use the device-hosted page above to exercise the local API.
 
+#### HTTPS
+
+By default the Local Server uses plain HTTP: anyone on the network path can read the credentials and the messages. To encrypt the connection:
+
+1. Open `Settings` → `Local Server`, turn `HTTPS` on, then restart the service. The port does not change, and plain HTTP requests are refused.
+2. On the same settings screen, read the `Certificate SHA-256 fingerprint`. The certificate is self-signed and created on the device at the first start with HTTPS.
+3. On your computer, download the certificate and print its fingerprint:
+
+    ```sh
+    openssl s_client -connect <device_local_ip>:8080 </dev/null 2>/dev/null | openssl x509 -out smsgate.pem
+    openssl x509 -in smsgate.pem -noout -fingerprint -sha256
+    ```
+
+    Compare the output with the fingerprint shown on the device. **Do not use the file if they differ.**
+
+4. Pass the certificate to `curl` with `--cacert`:
+
+    ```sh
+    curl --cacert smsgate.pem -u <username>:<password> https://<device_local_ip>:8080/
+    ```
+
+    For the other requests of this section, use `https://` instead of `http://` and keep `--cacert smsgate.pem`.
+
+A self-signed certificate protects against passive eavesdropping. It protects against an active man-in-the-middle only if the client verifies the fingerprint or the certificate: do not disable certificate verification.
+
+The certificate contains the private IPv4 addresses the device had when it was created, and `127.0.0.1`; it does not contain the public IP address or any host name. If the local IP address of the device changes, tap `Regenerate certificate`, restart the service, then repeat steps 2 and 3.
+
 ### Cloud Server
 
 <div align="center">
