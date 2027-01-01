@@ -95,7 +95,7 @@ class AuthRoutes(
             }
 
             call.respond(
-                HttpStatusCode.OK,
+                HttpStatusCode.Created,
                 TokenResponse(
                     id = refreshed.access.id,
                     tokenType = "Bearer",
