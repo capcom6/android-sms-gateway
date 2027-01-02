@@ -23,6 +23,13 @@ interface MessagesDao {
     @Query("SELECT COUNT(*) as count, MAX(processedAt) as lastTimestamp FROM message WHERE state NOT IN ('Pending', 'Cancelling', 'Cancelled', 'Failed') AND processedAt >= :timestamp")
     fun countProcessedFrom(timestamp: Long): MessagesStats
 
+    /**
+     * Same as [countProcessedFrom], but for a single SIM. Messages without
+     * `simNumber` belong to [defaultSim].
+     */
+    @Query("SELECT COUNT(*) as count, MAX(processedAt) as lastTimestamp FROM message WHERE state NOT IN ('Pending', 'Cancelling', 'Cancelled', 'Failed') AND processedAt >= :timestamp AND COALESCE(simNumber, :defaultSim) = :simNumber")
+    fun countProcessedFromSim(timestamp: Long, simNumber: Int, defaultSim: Int): MessagesStats
+
     @Query("SELECT COUNT(*) as count, MAX(processedAt) as lastTimestamp FROM message WHERE state = 'Failed' AND processedAt >= :timestamp")
     fun countFailedFrom(timestamp: Long): MessagesStats
 
@@ -49,17 +56,21 @@ interface MessagesDao {
 
     /**
      * FIFO: oldest pending first (priority DESC, createdAt ASC)
+     *
+     * Skips messages of [busySims], messages without `simNumber` belong to [defaultSim].
      */
     @Transaction
-    @Query("SELECT *, `rowid` FROM message WHERE state = 'Pending' AND (scheduleAt IS NULL OR scheduleAt <= :now) ORDER BY priority DESC, createdAt ASC LIMIT 1")
-    fun getPendingFifo(now: Date): MessageWithRecipients?
+    @Query("SELECT *, `rowid` FROM message WHERE state = 'Pending' AND (scheduleAt IS NULL OR scheduleAt <= :now) AND COALESCE(simNumber, :defaultSim) NOT IN (:busySims) ORDER BY priority DESC, createdAt ASC LIMIT 1")
+    fun getPendingFifo(now: Date, busySims: Set<Int>, defaultSim: Int): MessageWithRecipients?
 
     /**
      * LIFO: newest pending first (priority DESC, createdAt DESC)
+     *
+     * Skips messages of [busySims], messages without `simNumber` belong to [defaultSim].
      */
     @Transaction
-    @Query("SELECT *, `rowid` FROM message WHERE state = 'Pending' AND (scheduleAt IS NULL OR scheduleAt <= :now) ORDER BY priority DESC, createdAt DESC LIMIT 1")
-    fun getPendingLifo(now: Date): MessageWithRecipients?
+    @Query("SELECT *, `rowid` FROM message WHERE state = 'Pending' AND (scheduleAt IS NULL OR scheduleAt <= :now) AND COALESCE(simNumber, :defaultSim) NOT IN (:busySims) ORDER BY priority DESC, createdAt DESC LIMIT 1")
+    fun getPendingLifo(now: Date, busySims: Set<Int>, defaultSim: Int): MessageWithRecipients?
 
     @Query("SELECT strftime('%s', MIN(COALESCE(`scheduleAt`, '1970-01-01T00:00:00.000Z'))) * 1000 FROM Message WHERE state = 'Pending'")
     fun nextScheduledTime(): Long?
@@ -230,6 +241,12 @@ interface MessagesDao {
         id: String,
         simNumber: Int
     )
+
+    /**
+     * Sets the SIM of a message which is still pending and has no SIM yet
+     */
+    @Query("UPDATE message SET simNumber = :simNumber WHERE id = :id AND state = 'Pending' AND simNumber IS NULL")
+    fun assignSim(id: String, simNumber: Int)
 
     @Query("UPDATE message SET partsCount = :partsCount WHERE id = :id")
     fun updatePartsCount(id: String, partsCount: Int)

@@ -18,6 +18,7 @@ import me.capcom.smsgateway.modules.messages.providers.fakeLogsService
 import me.capcom.smsgateway.modules.messages.providers.fakeMachine
 import me.capcom.smsgateway.modules.messages.providers.fakeMessagesSettings
 import me.capcom.smsgateway.modules.messages.providers.fakeRepository
+import me.capcom.smsgateway.modules.messages.providers.fakeSimSelector
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Date
@@ -68,6 +69,12 @@ class MessagesServiceTest {
         override fun countProcessedFrom(timestamp: Long): MessagesStats =
             throw UnsupportedOperationException("not used in dispatch test")
 
+        override fun countProcessedFromSim(
+            timestamp: Long,
+            simNumber: Int,
+            defaultSim: Int,
+        ): MessagesStats = throw UnsupportedOperationException("not used in dispatch test")
+
         override fun countFailedFrom(timestamp: Long): MessagesStats =
             throw UnsupportedOperationException("not used in dispatch test")
 
@@ -80,10 +87,10 @@ class MessagesServiceTest {
         override fun selectLastFiltered(limit: Int, state: String?): LiveData<List<Message>> =
             throw UnsupportedOperationException("not used in dispatch test")
 
-        override fun getPendingFifo(now: Date): MessageWithRecipients? =
+        override fun getPendingFifo(now: Date, busySims: Set<Int>, defaultSim: Int): MessageWithRecipients? =
             throw UnsupportedOperationException("not used in dispatch test")
 
-        override fun getPendingLifo(now: Date): MessageWithRecipients? =
+        override fun getPendingLifo(now: Date, busySims: Set<Int>, defaultSim: Int): MessageWithRecipients? =
             throw UnsupportedOperationException("not used in dispatch test")
 
         override fun nextScheduledTime(): Long? =
@@ -139,6 +146,9 @@ class MessagesServiceTest {
         override fun updateSimNumber(id: String, simNumber: Int) =
             throw UnsupportedOperationException("not used in dispatch test")
 
+        override fun assignSim(id: String, simNumber: Int) =
+            throw UnsupportedOperationException("not used in dispatch test")
+
         override fun updatePartsCount(id: String, partsCount: Int) =
             throw UnsupportedOperationException("not used in dispatch test")
 
@@ -153,14 +163,17 @@ class MessagesServiceTest {
         // Every dependency is a real instance over the test doubles; only the
         // platform-typed context is a null cast (unused by selectMessages).
         val machine = fakeMachine(FakeMessagesDao())
+        val settings = fakeMessagesSettings()
         return MessagesService(
             context = fakeContext(),
-            settings = fakeMessagesSettings(),
+            settings = settings,
             dao = fake,
             messages = fakeRepository(FakeMessagesDao(), machine),
             machine = machine,
             logsService = fakeLogsService(),
             sendProviderFactory = SendMessageProviderFactory(emptyList()),
+            simSelector = fakeSimSelector(),
+            simLimiter = SimLimiter(settings, fake),
         )
     }
 

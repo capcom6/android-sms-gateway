@@ -26,6 +26,7 @@ import me.capcom.smsgateway.modules.messages.providers.FakeKeyValueStorage
 import me.capcom.smsgateway.modules.messages.providers.SendMessageProviderFactory
 import me.capcom.smsgateway.modules.messages.providers.fakeContext
 import me.capcom.smsgateway.modules.messages.providers.fakeMessagesSettings
+import me.capcom.smsgateway.modules.messages.providers.fakeSimSelector
 import me.capcom.smsgateway.receivers.EventsReceiver
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,14 +59,17 @@ class MessagesServiceDeliveryTest {
         logDao = FakeLogEntriesDao()
         val logsService = LogsService(logDao, LogsSettings(FakeKeyValueStorage()))
         val machine = MessageStateService(dao, eventBus)
+        val settings = fakeMessagesSettings()
         service = MessagesService(
             context = fakeContext(),
-            settings = fakeMessagesSettings(),
+            settings = settings,
             dao = dao,
             messages = MessagesRepository(dao, machine),
             machine = machine,
             logsService = logsService,
             sendProviderFactory = SendMessageProviderFactory(emptyList()),
+            simSelector = fakeSimSelector(),
+            simLimiter = SimLimiter(settings, dao),
         )
     }
 

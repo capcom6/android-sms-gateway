@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import androidx.core.app.ActivityCompat
 import me.capcom.smsgateway.modules.localserver.domain.SimCard
@@ -57,12 +58,21 @@ object SubscriptionsHelper {
 
         val subscriptionManager = getSubscriptionsManager(context) ?: return null
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            subscriptionManager.activeSubscriptionInfoList.find {
+            subscriptionManager.activeSubscriptionInfoList?.find {
                 it.subscriptionId == subscriptionId
             }?.simSlotIndex
         } else {
             null
         }
+    }
+
+    /**
+     * Slot of the SIM selected in the OS for sending SMS, `null` if it is not set or unknown.
+     */
+    fun getDefaultSmsSimSlot(context: Context): Int? = try {
+        getSimSlotIndex(context, SmsManager.getDefaultSmsSubscriptionId())
+    } catch (_: SecurityException) {
+        null
     }
 
     private fun hasPhoneStatePermission(context: Context): Boolean {
