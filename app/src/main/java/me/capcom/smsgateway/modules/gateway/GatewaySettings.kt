@@ -1,5 +1,6 @@
 package me.capcom.smsgateway.modules.gateway
 
+import me.capcom.smsgateway.BuildConfig
 import me.capcom.smsgateway.modules.settings.Exporter
 import me.capcom.smsgateway.modules.settings.Importer
 import me.capcom.smsgateway.modules.settings.KeyValueStorage
@@ -71,8 +72,15 @@ class GatewaySettings(
     val privateToken: String?
         get() = storage.get<String>(PRIVATE_TOKEN)
 
+    // The fdroid flavor has no FCM (see PushInterop), so SSE is the only
+    // playable transport: force SSE_ONLY regardless of the stored value.
+    // Importing AUTO is still stored verbatim but never honored.
     val notificationChannel: NotificationChannel
-        get() = storage.get<NotificationChannel>(NOTIFICATION_CHANNEL) ?: NotificationChannel.AUTO
+        get() = if (BuildConfig.FLAVOR == "fdroid") {
+            NotificationChannel.SSE_ONLY
+        } else {
+            storage.get<NotificationChannel>(NOTIFICATION_CHANNEL) ?: NotificationChannel.AUTO
+        }
 
     companion object {
         private const val REGISTRATION_INFO = "REGISTRATION_INFO"
@@ -122,7 +130,16 @@ class GatewaySettings(
                 NOTIFICATION_CHANNEL -> {
                     val newValue = it.value?.let { NotificationChannel.valueOf(it.toString()) }
                         ?: NotificationChannel.AUTO
-                    val changed = notificationChannel != newValue
+                    // Compare effective values: on fdroid the getter always
+                    // returns SSE_ONLY, so comparing against the raw imported
+                    // AUTO would flag a change on every import. The imported
+                    // value is still stored verbatim (see getter).
+                    val effectiveNewValue = if (BuildConfig.FLAVOR == "fdroid") {
+                        NotificationChannel.SSE_ONLY
+                    } else {
+                        newValue
+                    }
+                    val changed = notificationChannel != effectiveNewValue
 
                     storage.set(it.key, newValue.name)
 
