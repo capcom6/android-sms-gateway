@@ -43,6 +43,7 @@
         <item>@string/language_system</item>
         <item>English</item>
         <item>العربية</item>
+        <item>فارسی</item>
         <item>Русский</item>
         <item>中文</item>
     </string-array>
@@ -50,6 +51,7 @@
         <item></item>
         <item>en</item>
         <item>ar</item>
+        <item>fa</item>
         <item>ru</item>
         <item>zh</item>
     </string-array>
