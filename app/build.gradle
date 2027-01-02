@@ -95,6 +95,9 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutines_version")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines_version")
+    // Operation.result is a ListenableFuture (WorkManager enqueue). The guava
+    // stub is excluded above, so bridge via coroutines-guava instead.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:$coroutines_version")
 
     implementation("io.ktor:ktor-serialization-gson:$ktor_version")
 

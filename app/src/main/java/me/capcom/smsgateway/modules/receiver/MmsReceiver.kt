@@ -100,8 +100,16 @@ class MmsReceiver : BroadcastReceiver(), KoinComponent {
                 subscriptionId = SubscriptionsHelper.extractSubscriptionId(context, intent),
             )
 
-            // Process the message using the existing ReceiverService
-            receiverSvc.process(context, mmsMessage, true)
+            // Process the message using the existing ReceiverService.
+            // Keep the process alive until the gateway upload enqueue
+            // commits; without goAsync() a cold-started process (autostart
+            // off) may be killed right after onReceive returns. Header-only
+            // MMS never launches an upload, so this is currently a no-op.
+            val uploadJob = receiverSvc.process(context, mmsMessage, true)
+            if (uploadJob != null) {
+                val pendingResult = goAsync()
+                uploadJob.invokeOnCompletion { pendingResult.finish() }
+            }
 
         } catch (e: Exception) {
             Log.e(TAG, "Error processing MMS", e)

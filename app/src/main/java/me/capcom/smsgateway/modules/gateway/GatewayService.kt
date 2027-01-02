@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Job
 import me.capcom.smsgateway.domain.EntitySource
 import me.capcom.smsgateway.domain.MessageContent
 import me.capcom.smsgateway.domain.ProcessingState
@@ -342,12 +343,12 @@ class GatewayService(
         recipient: String?,
         simNumber: Int?,
         date: Date,
-    ) {
+    ): Job? {
         if (!settings.enabled) {
-            return
+            return null
         }
 
-        inboxUploadService.enqueue(
+        return inboxUploadService.enqueue(
             context, message, sender, recipient, simNumber, date
         )
     }

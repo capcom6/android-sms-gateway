@@ -8,6 +8,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.gson.GsonBuilder
@@ -42,7 +43,7 @@ class InboxUploadWorker(
         private const val MIN_BACKOFF_DELAY_MS = 5000L
         private const val WORK_NAME = "inbox_upload_processor"
 
-        fun start(context: Context) {
+        fun start(context: Context): Operation {
             val request = OneTimeWorkRequestBuilder<InboxUploadWorker>()
                 .setBackoffCriteria(
                     BackoffPolicy.LINEAR,
@@ -56,7 +57,7 @@ class InboxUploadWorker(
                 )
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            return WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request,
