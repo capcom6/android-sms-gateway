@@ -4,6 +4,7 @@
         إلخ.</string>
     <string name="api_url">رابط API</string>
     <string name="app_version_build">إصدار التطبيق (البناء)</string>
+    <string name="automatic_key_rotation">التدوير التلقائي للمفتاح</string>
     <string name="battery_optimization_already_disabled">تحسين البطارية معطل بالفعل</string>
     <string name="battery_optimization_is_not_supported_on_this_device">تحسين البطارية غير مدعوم على
         هذا الجهاز</string>
@@ -15,8 +16,8 @@
         name="click_continue_to_create_an_account_no_personal_information_is_required_nby_continuing_you_agree_to_our_privacy_policy_at_https_docs_sms_gate_app_privacy_policy">انقر
         فوق استمرار لإنشاء حساب. لا يلزم تقديم معلومات شخصية.\nمن خلال الاستمرار، فإنك توافق على
         سياسة الخصوصية الخاصة بنا على https://docs.sms-gate.app/privacy/policy/</string>
-    <string name="cloud_server_dotdotdot">خادم السحاب…</string>
-    <string name="cloud_server">خادم السحاب</string>
+    <string name="cloud_server_dotdotdot">خادم السحابة…</string>
+    <string name="cloud_server">خادم السحابة</string>
     <string name="cloud">سحابي</string>
     <string name="copied_to_clipboard">تم النسخ</string>
     <string name="credentials">بيانات الاعتماد</string>
@@ -25,6 +26,7 @@
     <string name="delete_after_days">حذف بعد (أيام)</string>
     <string name="device_id">معرف الجهاز</string>
     <string name="device">الجهاز</string>
+    <string name="device_dotdotdot">الجهاز…</string>
     <string name="disabled">معطل</string>
     <string name="dots">…</string>
     <string name="enabled">ممكن</string>
@@ -34,6 +36,13 @@
     <string name="failed_to_register_device">فشل تسجيل الجهاز: %1$s</string>
     <string name="id_copied">تم نسخ معرف الويب هوك إلى الحافظة</string>
     <string name="if_sim_number_is_not_specified_use">إذا لم يتم تحديد رقم SIM، استخدم</string>
+    <string name="key_fingerprint">بصمة المفتاح</string>
+    <string name="key_fingerprint_copied">تم نسخ بصمة المفتاح إلى الحافظة</string>
+    <string name="key_fingerprint_not_available">غير متاحة</string>
+    <string name="key_rotation_failed">فشل تدوير المفتاح: %1$s</string>
+    <string name="key_rotation_upload_failed">تم تدوير المفتاح، لكن فشل رفعه إلى الخادم. ستُعاد
+        المحاولة عند التشغيل التالي.</string>
+    <string name="key_rotated_successfully">تم تدوير مفتاح التشفير</string>
     <string name="ignored_for_public_server">يتم تجاهله للخادم العام</string>
     <string name="information">معلومات</string>
     <string name="internet_connection_available">اتصال الإنترنت: متوفر</string>
@@ -57,6 +66,8 @@
     <string name="messages_header">الرسائل</string>
     <string name="messages">الرسائل…</string>
     <string name="minimum">الحد الأدنى</string>
+    <string name="mms_max_inline_attachment_size">الحد الأقصى لحجم المرفق المضمّن (بالبايت)</string>
+    <string name="mms_max_inline_attachment_size_invalid">أدخل رقمًا بين 0 و 67108864</string>
     <string name="n_a">غير متاح</string>
     <string name="new_sms_received_webhooks_registered">تم تسجيل ويب هوك جديد للرسائل المستلمة</string>
     <string name="no_webhooks_found">لم يتم تكوين ويب هوك</string>
@@ -85,9 +96,13 @@
     <string name="restart_required_to_apply_changes">إعادة التشغيل مطلوبة لتطبيق التغييرات</string>
     <string name="retries_signing_etc">المحاولات، التوقيع، إلخ.</string>
     <string name="retry_count">عدد المحاولات</string>
+    <string name="rotate_device_key_summary">إنشاء زوج مفاتيح جديد. تبقى المفاتيح القديمة صالحة لمدة
+        7 أيام.</string>
+    <string name="rotate_device_key">تدوير مفتاح الجهاز</string>
     <string name="send_messages_notification">جاري إرسال الرسائل…</string>
     <string name="sending_webhook">جاري إرسال الويب هوك…</string>
     <string name="processing_webhook_queue">جاري معالجة طابور الويب هوك…</string>
+    <string name="processing_inbox_queue">جاري معالجة رفع الرسائل الواردة…</string>
     <string name="server_address">عنوان الخادم</string>
     <string name="server">الخادم</string>
     <string name="set_maximum_value_to_activate">حدد القيمة القصوى للتفعيل</string>
@@ -181,6 +196,12 @@
     <string name="filter_sms_count">SMS (%1$d)</string>
     <string name="filter_data_sms_count">SMS بيانات (%1$d)</string>
     <string name="filter_mms_count">MMS (%1$d)</string>
+    <string name="device_key">مفتاح الجهاز</string>
+    <string name="device_keys_management">إدارة مفاتيح الجهاز</string>
+    <string name="device_unregistered">تم إلغاء تسجيل الجهاز</string>
+    <string name="unregister_device">إلغاء تسجيل الجهاز</string>
+    <string name="confirm_unregister_device">هل أنت متأكد أنك تريد إلغاء تسجيل هذا الجهاز؟ ستحتاج
+        إلى إنشاء حساب أو تسجيل الدخول مرة أخرى لاستخدام خادم السحابة.</string>
     <string name="webhook_queue_empty">لا توجد إدخالات في طابور الويب هوك</string>
     <string name="webhook_queue_empty_filter">لا توجد إدخالات %1$s</string>
     <string name="filter_processing_count">قيد المعالجة (%1$d)</string>
