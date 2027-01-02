@@ -230,6 +230,8 @@ class ReceiverService : KoinComponent {
                     )
                 },
                 receivedAt = message.date,
+                recipients = message.allRecipients,
+                threadId = message.threadId?.toString(),
             )
         }
     }
@@ -434,10 +436,12 @@ class ReceiverService : KoinComponent {
                 )
             },
             recipients = recipients,
+            ccRecipients = ccRecipients,
             address = address,
             date = date,
             subscriptionId = subscriptionId,
             providerId = providerId,
+            threadId = threadId,
         )
     }
 

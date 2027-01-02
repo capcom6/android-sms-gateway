@@ -11,6 +11,8 @@ class MmsDownloadedPayload(
     val subject: String?,
     val attachments: List<Attachment>,
     val receivedAt: Date,
+    val recipients: List<String> = emptyList(),
+    val threadId: String? = null,
 ) : MessageEventPayload(messageId, sender, recipient, simNumber, sender) {
     class Attachment(
         val partId: Long,
