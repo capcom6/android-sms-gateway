@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import kotlinx.coroutines.launch
+import me.capcom.smsgateway.BuildConfig
 import me.capcom.smsgateway.R
 import me.capcom.smsgateway.modules.gateway.GatewayService
 import me.capcom.smsgateway.modules.gateway.GatewaySettings
@@ -31,6 +32,12 @@ class CloudServerSettingsFragment : BasePreferenceFragment() {
 
         findPreference<Preference>("transient.device_id")?.summary =
             settings.deviceId ?: getString(R.string.n_a)
+
+        // The fdroid flavor has no FCM, so the channel is pinned to SSE_ONLY
+        // in GatewaySettings; showing the selector would offer a choice that
+        // does nothing.
+        findPreference<Preference>("gateway.notification_channel")?.isVisible =
+            BuildConfig.FLAVOR != "fdroid"
 
         findPreference<EditTextPreference>("gateway.cloud_url")?.setSummaryProvider {
             val hostname = preferenceManager.sharedPreferences?.getString(it.key, null)

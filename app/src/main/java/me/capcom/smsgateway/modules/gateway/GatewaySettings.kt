@@ -1,5 +1,6 @@
 package me.capcom.smsgateway.modules.gateway
 
+import me.capcom.smsgateway.BuildConfig
 import me.capcom.smsgateway.modules.settings.Exporter
 import me.capcom.smsgateway.modules.settings.Importer
 import me.capcom.smsgateway.modules.settings.KeyValueStorage
@@ -71,8 +72,15 @@ class GatewaySettings(
     val privateToken: String?
         get() = storage.get<String>(PRIVATE_TOKEN)
 
+    // The fdroid flavor has no FCM (see PushInterop), so SSE is the only
+    // playable transport: force SSE_ONLY regardless of the stored value.
+    // Importing AUTO is still stored verbatim but never honored.
     val notificationChannel: NotificationChannel
-        get() = storage.get<NotificationChannel>(NOTIFICATION_CHANNEL) ?: NotificationChannel.AUTO
+        get() = if (BuildConfig.FLAVOR == "fdroid") {
+            NotificationChannel.SSE_ONLY
+        } else {
+            storage.get<NotificationChannel>(NOTIFICATION_CHANNEL) ?: NotificationChannel.AUTO
+        }
 
     companion object {
         private const val REGISTRATION_INFO = "REGISTRATION_INFO"
