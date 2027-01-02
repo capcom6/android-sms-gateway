@@ -130,7 +130,16 @@ class GatewaySettings(
                 NOTIFICATION_CHANNEL -> {
                     val newValue = it.value?.let { NotificationChannel.valueOf(it.toString()) }
                         ?: NotificationChannel.AUTO
-                    val changed = notificationChannel != newValue
+                    // Compare effective values: on fdroid the getter always
+                    // returns SSE_ONLY, so comparing against the raw imported
+                    // AUTO would flag a change on every import. The imported
+                    // value is still stored verbatim (see getter).
+                    val effectiveNewValue = if (BuildConfig.FLAVOR == "fdroid") {
+                        NotificationChannel.SSE_ONLY
+                    } else {
+                        newValue
+                    }
+                    val changed = notificationChannel != effectiveNewValue
 
                     storage.set(it.key, newValue.name)
 
