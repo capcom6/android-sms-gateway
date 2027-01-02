@@ -143,6 +143,10 @@ dependencies {
     implementation "io.insert-koin:koin-android:$koin_version"
 
     testImplementation("junit:junit:4.13.2")
+    // ListenableFuture supertype needed to stub ForegroundUpdater in
+    // InboxUploadWorkerTest; test-only, the listenablefuture stub stays
+    // excluded for the app configurations above.
+    testImplementation("com.google.guava:guava:31.1-jre")
     testImplementation("androidx.arch.core:core-testing:2.1.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutines_version")
     testImplementation("io.ktor:ktor-server-test-host:$ktor_version")
